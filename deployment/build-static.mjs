@@ -1,1 +1,1 @@
-import {mkdir,copyFile} from 'node:fs/promises';await mkdir('dist',{recursive:true});await copyFile('index.html','dist/index.html');console.log('Static demo artifact: dist/index.html; no backend or private data.');
+import {mkdir,copyFile} from 'node:fs/promises';await mkdir('dist/assets',{recursive:true});for(const p of ['index.html','manifest.webmanifest','sw.js','assets/icon.svg'])await copyFile(p,'dist/'+p);console.log('Static demo artifact: dist/');
