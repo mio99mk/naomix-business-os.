@@ -63,3 +63,6 @@ Hosting and technical validation pending. No production deployment.
 
 ## naomix.pro release preparation
 [Deployment gate](deployment/NAOMIX-PRO.md) · [Environment template](deployment/.env.example) · [Traceability](docs/step-02/18-REQUIREMENTS-TRACEABILITY.md) · [Logical ERD](docs/step-02/19-ERD.md). No live release; hosting and full technical validation remain pending.
+
+## Executable STEP 02 core
+`node --test tests/business.test.mjs` runs pure business rules; `node deployment/build-static.mjs` produces dist/index.html (static demo only). PostgreSQL candidate migration: database/migrations/001_core.postgresql.sql; partial OpenAPI contract: api/openapi.json. Hosting compatibility and production backend remain unverified.
