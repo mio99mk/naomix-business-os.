@@ -1,0 +1,4 @@
+import {randomBytes,scrypt as raw,timingSafeEqual,createHash} from 'node:crypto';import {promisify} from 'node:util';const scrypt=promisify(raw);
+export async function hashPassword(password){if(typeof password!=='string'||password.length<12||password.length>256)throw Error('Password length 12–256');const salt=randomBytes(16).toString('hex');return salt+':'+(await scrypt(password,salt,64)).toString('hex')}
+export async function verifyPassword(password,stored){if(typeof password!=='string'||password.length>256||typeof stored!=='string'||!/^[a-f0-9]{32}:[a-f0-9]{128}$/.test(stored))return false;const [salt,hash]=stored.split(':');return timingSafeEqual(await scrypt(password,salt,64),Buffer.from(hash,'hex'))}
+export const token=()=>randomBytes(32).toString('hex');export const digest=t=>createHash('sha256').update(t).digest('hex');
