@@ -1,0 +1,1 @@
+import {mkdir,copyFile} from 'node:fs/promises';await mkdir('dist',{recursive:true});await copyFile('index.html','dist/index.html');console.log('Static demo artifact: dist/index.html; no backend or private data.');
