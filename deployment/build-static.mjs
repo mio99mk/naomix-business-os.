@@ -1,1 +1,1 @@
-import {mkdir,copyFile} from 'node:fs/promises';await mkdir('dist/assets',{recursive:true});for(const p of ['index.html','manifest.webmanifest','sw.js','assets/icon.svg'])await copyFile(p,'dist/'+p);console.log('Static demo artifact: dist/');
+import {mkdir,copyFile} from 'node:fs/promises';await mkdir('dist/assets',{recursive:true});for(const p of ['index.html','manifest.webmanifest','sw.js','assets/icon.svg','robots.txt'])await copyFile(p,'dist/'+p);console.log('Static demo artifact: dist/');
