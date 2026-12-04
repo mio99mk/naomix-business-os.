@@ -66,3 +66,6 @@ Hosting and technical validation pending. No production deployment.
 
 ## Executable STEP 02 core
 `node --test tests/business.test.mjs` runs pure business rules; `node deployment/build-static.mjs` produces dist/index.html (static demo only). PostgreSQL candidate migration: database/migrations/001_core.postgresql.sql; partial OpenAPI contract: api/openapi.json. Hosting compatibility and production backend remain unverified.
+
+## Current handoff — V0.4 candidate
+Start with [CLAUDE.md](CLAUDE.md), [complete project summary](docs/PROJECT-HANDOFF.md), [STEP 04/05 status](docs/STEP-04-05.md). Static UI V0.3.1; candidate Node/PostgreSQL backend with password hashing, owner bootstrap, sessions and scoped record endpoints. Run npm install, npm test, npm run build; backend requires verified PostgreSQL and HTTPS reverse proxy. No lockfile or executed integration tests yet. Frontend is not wired to API. Production not ready. Target naomix.pro supersedes original proposed subdomain. STEP01 unchanged.
