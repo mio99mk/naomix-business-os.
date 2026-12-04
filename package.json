@@ -1,0 +1,13 @@
+{
+  "name": "naomix-business-os",
+  "version": "0.3.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/business.test.mjs",
+    "build": "node deployment/build-static.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
