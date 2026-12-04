@@ -60,3 +60,6 @@ Documentation baseline only. Hosting capabilities, domain, current company extra
 ## STEP 02 — Technical architecture (conditional draft)
 [Architecture index](docs/STEP-02-TECHNICAL-ARCHITECTURE.md) · [Acceptance report](docs/step-02/17-ACCEPTANCE-REPORT.md) · [STEP 03 preparation](docs/STEP-03-PREPARATION.md)
 Hosting and technical validation pending. No production deployment.
+
+## naomix.pro release preparation
+[Deployment gate](deployment/NAOMIX-PRO.md) · [Environment template](deployment/.env.example) · [Traceability](docs/step-02/18-REQUIREMENTS-TRACEABILITY.md) · [Logical ERD](docs/step-02/19-ERD.md). No live release; hosting and full technical validation remain pending.
