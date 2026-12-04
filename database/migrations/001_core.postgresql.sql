@@ -1,0 +1,12 @@
+BEGIN;
+CREATE TABLE users(id uuid PRIMARY KEY, email text UNIQUE NOT NULL, password_hash text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE workspaces(id uuid PRIMARY KEY, kind text NOT NULL CHECK(kind IN ('personal','company')), name text NOT NULL);
+CREATE TABLE memberships(user_id uuid REFERENCES users, workspace_id uuid REFERENCES workspaces, role text NOT NULL CHECK(role IN ('owner','member')), PRIMARY KEY(user_id,workspace_id));
+CREATE TABLE sessions(id_hash text PRIMARY KEY, user_id uuid NOT NULL REFERENCES users, expires_at timestamptz NOT NULL);
+CREATE TABLE records(workspace_id uuid NOT NULL REFERENCES workspaces,id uuid NOT NULL, kind text NOT NULL CHECK(kind IN ('task','company','contact','lead','partner','project','goal','habit','campaign','lesson','document','compliance')), title text NOT NULL CHECK(length(title) BETWEEN 1 AND 500), status text NOT NULL DEFAULT 'draft', version integer NOT NULL DEFAULT 1, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(workspace_id,id));
+CREATE INDEX records_kind_idx ON records(workspace_id,kind,status);
+CREATE TABLE invoices(workspace_id uuid NOT NULL REFERENCES workspaces,id uuid NOT NULL, number text NOT NULL, currency char(3) NOT NULL, amount numeric(19,4) NOT NULL CHECK(amount>=0), PRIMARY KEY(workspace_id,id), UNIQUE(workspace_id,number));
+CREATE TABLE payments(workspace_id uuid NOT NULL REFERENCES workspaces,id uuid NOT NULL, currency char(3) NOT NULL, amount numeric(19,4) NOT NULL CHECK(amount>0), PRIMARY KEY(workspace_id,id));
+CREATE TABLE allocations(workspace_id uuid NOT NULL,invoice_id uuid NOT NULL,payment_id uuid NOT NULL,amount numeric(19,4) NOT NULL CHECK(amount>0),PRIMARY KEY(workspace_id,invoice_id,payment_id),FOREIGN KEY(workspace_id,invoice_id) REFERENCES invoices,FOREIGN KEY(workspace_id,payment_id) REFERENCES payments);
+CREATE TABLE audit_logs(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,workspace_id uuid REFERENCES workspaces,user_id uuid REFERENCES users,action text NOT NULL,occurred_at timestamptz NOT NULL DEFAULT now());
+COMMIT;
