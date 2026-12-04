@@ -56,3 +56,7 @@ Documentation baseline only. Hosting capabilities, domain, current company extra
 
 ## Canonical specification
 [STEP 01 — Master Architecture](docs/STEP-01-MASTER-ARCHITECTURE.md)
+
+## STEP 02 — Technical architecture (conditional draft)
+[Architecture index](docs/STEP-02-TECHNICAL-ARCHITECTURE.md) · [Acceptance report](docs/step-02/17-ACCEPTANCE-REPORT.md) · [STEP 03 preparation](docs/STEP-03-PREPARATION.md)
+Hosting and technical validation pending. No production deployment.
