@@ -6,3 +6,6 @@ Status CONDITIONAL / incomplete. Repository branch created; architecture drafts 
 
 ## Follow-up audit
 Deployment target naomix.pro documented; environment template, logical ERD and 13-module traceability added. Full SQL/OpenAPI, hosting audit, integration verification and runtime tests still outstanding. Do not mark complete.
+
+## Current main status
+Architecture branch merged into main; static HTML V0.2 and executable candidate core migration, partial OpenAPI, business rules, test source and static packaging script committed. Earlier no-merge statement superseded. Tests and migration execution not verified. Full normalized schema, auth/API implementation, integrations and hosting remain incomplete. STEP 02 remains conditional.
