@@ -2,6 +2,9 @@
 
 Details, evidence and blockers for each version are in `docs/PROJECT-HANDOFF.md`.
 
+## 0.26.0 — 2026-12-05
+- XRechnung validated with the official KoSIT validator 1.6.3 and XRechnung 3.0.2 configuration: 6/6 samples acceptable, no warnings. Service period as BG-14/BT-72 (required in the missing-data list). New CI job runs the pinned validator on every push.
+
 ## 0.25.0 — 2026-12-05
 - XRechnung 3.0 (UBL 2.1) download for invoices with a missing-data list; buyer e-mail and reference, contact name and country in the settings. Samples pass the UBL 2.1 XSD; KoSIT Schematron not run yet.
 

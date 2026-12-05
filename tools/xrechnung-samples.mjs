@@ -12,4 +12,7 @@ for (const [mode, paid] of [['rc13b', 0], ['de19', 50000], ['zero12', 0], ['none
   if (m.length) throw Error(mode + ': ' + JSON.stringify(m));
   writeFileSync(`${out}/${mode}.xml`, ubl(doc, issuer, paid));
 }
+// Variants: one service date, no BIC, Austrian buyer with umlauts and ampersand
+writeFileSync(`${out}/rc13b-date.xml`, ubl({...base, vat_mode: 'rc13b', number: base.number + '-date', service_date: '08.12.2026'}, {...issuer, bic: ''}, 0));
+writeFileSync(`${out}/de19-at.xml`, ubl({...base, vat_mode: 'de19', number: base.number + '-at', client: 'Müller & Söhne GmbH', client_address: 'Ringstraße 1\nAT-1010 Wien', client_vat_id: 'ATU12345678', service_date: '2026-11-28 - 2026-11-30'}, issuer, 0));
 console.log('written', out);

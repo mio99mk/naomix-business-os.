@@ -205,3 +205,8 @@ The owner renamed the repository to `mio99mk/naomix-business-os`. naomix.pro now
 - Migration 019: `billing_settings.contact_name`, `country`; `billing_docs.client_email`, `buyer_reference`. Route `GET billing/:id/xrechnung`; button "XRechnung (XML)" on invoices.
 - Evidence: four samples (`tools/xrechnung-samples.mjs`) pass the UBL 2.1 XSD from the KoSIT configuration 2026-08-31 (lxml); unit tests for EN 16931 sums and category rules; integration test through the API; axe clean.
 - Blocker: running the KoSIT validator jar (and installing Saxon for the Schematron XSLT) was refused by this session's safety rules for executing downloaded code. Needs the owner's permission, a CI step, or a check by the accountant's software before the first real XRechnung is sent.
+
+## Iteration 2026-12-05 (v): XRechnung validated with KoSIT (V0.26)
+- Owner allowed running the KoSIT validator (05.12.2026). Validator 1.6.3 with xrechnung-3.0.2-validator-configuration-2026-08-31: first run 4/4 acceptable with warning BR-DE-TMP-32 (no delivery date/period). Fixed: `servicePeriod()` turns "01.12.2026 – 04.12.2026" into BG-14 and a single date into BT-72; the period is now required by `missing()` (also §14 Abs. 4 Nr. 6 UStG). Second run: 6/6 acceptable, schema and Schematron Y, no messages (variants: 4 VAT modes, single date without BIC, Austrian buyer with umlauts and ampersand).
+- CI job `xrechnung`: downloads the validator and configuration pinned by version and SHA-256, generates the samples, fails on any rejected file or Schematron N.
+- Still for the owner: check the first real XRechnung with the accountant or the client's software.
