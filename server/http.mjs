@@ -9,6 +9,8 @@ import {training} from './training.mjs';
 import {pv} from './pv.mjs';
 import {billing} from './billing.mjs';
 import {partners} from './partners.mjs';
+import {importRoutes} from './import-journey.mjs';
+import {summarize} from '../lib/status.mjs';
 import {verifyPassword, hashPassword, token, digest} from './auth.mjs';
 import {verifyNaomixId} from './identity.mjs';
 
@@ -139,6 +141,8 @@ export function createApp({pool, origin, distDir, trustProxy = false, identity =
         return send(200, {ok: true});
       }
       if (await handleDocuments({path, method, req, res, pool, userId, send})) return;
+      if (await importRoutes({path, method, send})) return;
+      if (path === '/api/v1/status' && method === 'GET') return send(200, summarize(JSON.parse(await readFile(new URL('../content/status.json', import.meta.url), 'utf8'))));
       if (await partners({path, method, userId, pool, body: () => readJson(req), send, query: url.searchParams})) return;
       if (await billing({path, method, userId, pool, body: limit => readJson(req, Math.min(limit || 16384, 1048576)), send})) return;
       if (await pv({path, method, req, res, userId, pool, body: limit => readJson(req, Math.min(limit || 16384, 1048576)), send})) return;

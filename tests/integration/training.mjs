@@ -106,6 +106,25 @@ try {
   const today2 = (await api('today?date=' + day)).json;
   assert.equal(today2.books[0].readToday, 40);
   assert.equal(today2.memory.total, 22);
+  // Lernen courses: index, lesson, server-side grading, learned after two correct in a row
+  const courses = (await api('courses')).json;
+  assert.equal(courses.length, 9);
+  const firstLesson = courses.find(c => c.id === 'deutsch').lessons[0];
+  const lesson = (await api('courses/deutsch/' + firstLesson.id)).json;
+  assert.ok(lesson.items.length > 50 && lesson.notes.length && lesson.vocabIds.length > 10);
+  const mc = lesson.items.find(i => i.k === 'mc'), gap = lesson.items.find(i => i.k === 'gap');
+  assert.equal((await api(`courses/deutsch/${firstLesson.id}/answer`, 'POST', {item: mc.id, answer: mc.o[1]})).json.ok, false);
+  assert.equal((await api(`courses/deutsch/${firstLesson.id}/answer`, 'POST', {item: mc.id, answer: mc.o[0]})).json.progress.learned, false);
+  const learned = (await api(`courses/deutsch/${firstLesson.id}/answer`, 'POST', {item: mc.id, answer: mc.o[0]})).json;
+  assert.equal(learned.progress.learned, true);
+  assert.equal(learned.progress.streak, 2);
+  const gapWrong = (await api(`courses/deutsch/${firstLesson.id}/answer`, 'POST', {item: gap.id, answer: gap.a[0].toLowerCase()})).json;
+  assert.equal(gapWrong.ok, gap.a[0] === gap.a[0].toLowerCase(), 'gap answers are case-sensitive');
+  assert.equal((await api(`courses/deutsch/${firstLesson.id}/answer`, 'POST', {item: 'nope', answer: 'x'})).status, 422);
+  const lessonAfter = (await api('courses')).json.find(c => c.id === 'deutsch').lessons[0];
+  assert.deepEqual([lessonAfter.seen, lessonAfter.learned], [2, 1]);
+  assert.equal((await api('vocab?ids=' + lesson.vocabIds.slice(0, 3).join(','))).json.total, 3);
+
   console.log('Passed training integration: seeding, 10× drill (case-sensitive), custom words, grammar, recall, habits with skip, books with plan, sessions, highlights and PDF storage.');
 } finally {
   app.close(); await pool.end();

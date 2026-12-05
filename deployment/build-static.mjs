@@ -5,7 +5,7 @@ import {cp, rm, mkdir, copyFile, readdir} from 'node:fs/promises';
 await rm('dist', {recursive: true, force: true});
 await cp('web', 'dist', {recursive: true});
 await mkdir('dist/lib', {recursive: true});
-for (const file of ['academy.mjs', 'qualification.mjs', 'training.mjs', 'pv.mjs', 'billing.mjs', 'partners.mjs']) await copyFile('lib/' + file, 'dist/lib/' + file);
+for (const file of ['academy.mjs', 'qualification.mjs', 'training.mjs', 'pv.mjs', 'billing.mjs', 'partners.mjs', 'status.mjs']) await copyFile('lib/' + file, 'dist/lib/' + file);
 await copyFile('content/academy-content.mjs', 'dist/academy-content.mjs');
 async function count(dir) {
   let n = 0;

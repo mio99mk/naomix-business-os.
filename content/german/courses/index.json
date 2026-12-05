@@ -1,0 +1,865 @@
+[
+ {
+  "id": "deutsch",
+  "title": "Германски A1–A2",
+  "short": "Часови со Симона",
+  "lessons": [
+   {
+    "id": "l01",
+    "title": "Азбука, изговор и основи",
+    "sub": "Alphabet, Aussprache, der/die/das, sein und haben",
+    "level": "A1.1",
+    "items": 325,
+    "vocab": 79
+   },
+   {
+    "id": "l02",
+    "title": "Глаголи во сегашно време",
+    "sub": "Präsens, Vokalwechsel, trennbare Verben, W-Fragen, Ja/Nein-Fragen",
+    "level": "A1.1",
+    "items": 181,
+    "vocab": 35
+   },
+   {
+    "id": "l03",
+    "title": "Семејство",
+    "sub": "Familie",
+    "level": "A1.1",
+    "items": 116,
+    "vocab": 29
+   },
+   {
+    "id": "l04",
+    "title": "Броеви, храна, денови, месеци, часот",
+    "sub": "Zahlen, Mahlzeiten, Tageszeiten, Wochentage, Monate, Jahreszeiten, Uhrzeit",
+    "level": "A1.1",
+    "items": 266,
+    "vocab": 71
+   },
+   {
+    "id": "l05",
+    "title": "Nominativ, Akkusativ и членови",
+    "sub": "Nominativ, Akkusativ, bestimmter und unbestimmter Artikel",
+    "level": "A1.1",
+    "items": 143,
+    "vocab": 29
+   },
+   {
+    "id": "l06",
+    "title": "Минато време Perfekt",
+    "sub": "Perfekt mit haben und sein, Partizip II",
+    "level": "A1.1",
+    "items": 159,
+    "vocab": 28
+   },
+   {
+    "id": "l07",
+    "title": "Секојдневие и дневна рутина",
+    "sub": "Alltag, Tagesablauf, Urlaub in Italien",
+    "level": "A1.2",
+    "items": 218,
+    "vocab": 62
+   },
+   {
+    "id": "l08",
+    "title": "Заповеден начин",
+    "sub": "Imperativ mit du, ihr, Sie",
+    "level": "A1.2",
+    "items": 162,
+    "vocab": 30
+   },
+   {
+    "id": "l09",
+    "title": "Идно време Futur I",
+    "sub": "werden + Infinitiv",
+    "level": "A1.2",
+    "items": 162,
+    "vocab": 37
+   },
+   {
+    "id": "l10",
+    "title": "Модални глаголи",
+    "sub": "können, müssen, dürfen, sollen, wollen, mögen, möchten",
+    "level": "A1.2",
+    "items": 117,
+    "vocab": 15
+   },
+   {
+    "id": "l11",
+    "title": "Сврзници ADUSO",
+    "sub": "aber, denn, und, sondern, oder",
+    "level": "A1.2",
+    "items": 121,
+    "vocab": 23
+   },
+   {
+    "id": "l12",
+    "title": "Мебел и апарати за дома",
+    "sub": "Möbel und Haushaltsgeräte",
+    "level": "A2.1",
+    "items": 173,
+    "vocab": 45
+   },
+   {
+    "id": "l13",
+    "title": "Споредба на придавки",
+    "sub": "Komparativ, Superlativ, als / wie",
+    "level": "A2.1",
+    "items": 125,
+    "vocab": 26
+   },
+   {
+    "id": "l14",
+    "title": "Датив",
+    "sub": "Dativ: Artikel, Verben, Präpositionen",
+    "level": "A2.1",
+    "items": 168,
+    "vocab": 33
+   },
+   {
+    "id": "l15",
+    "title": "Предлози",
+    "sub": "Präpositionen mit Akkusativ, Dativ und Wechselpräpositionen",
+    "level": "A2.1",
+    "items": 177,
+    "vocab": 39
+   },
+   {
+    "id": "l16",
+    "title": "Облека",
+    "sub": "Kleidung",
+    "level": "A2.1",
+    "items": 162,
+    "vocab": 44
+   },
+   {
+    "id": "l17",
+    "title": "Зависни реченици",
+    "sub": "weil, dass, wenn, obwohl, als, ob, damit, bevor, nachdem, während, deshalb, trotzdem",
+    "level": "A2.1",
+    "items": 118,
+    "vocab": 20
+   },
+   {
+    "id": "l18",
+    "title": "Минато време Präteritum",
+    "sub": "sein, haben, Modalverben, regelmäßige und unregelmäßige Verben",
+    "level": "A2.2",
+    "items": 170,
+    "vocab": 35
+   },
+   {
+    "id": "l19",
+    "title": "Наставки на придавките",
+    "sub": "Adjektivdeklination",
+    "level": "A2.2",
+    "items": 131,
+    "vocab": 17
+   },
+   {
+    "id": "l20",
+    "title": "Род по наставка и Perfekt листа",
+    "sub": "Nomen erkennen, Verben mit haben/sein",
+    "level": "A2.2",
+    "items": 179,
+    "vocab": 40
+   },
+   {
+    "id": "l21",
+    "title": "Придавки (вежби) и целни реченици",
+    "sub": "Adjektivdeklination · um … zu / damit (Finalsätze)",
+    "level": "A2.2",
+    "items": 131,
+    "vocab": 15
+   },
+   {
+    "id": "l22",
+    "title": "Повратни глаголи",
+    "sub": "Reflexive Verben · Reflexivpronomen · Akkusativ / Dativ · со предлози",
+    "level": "A2.2",
+    "items": 130,
+    "vocab": 21
+   }
+  ]
+ },
+ {
+  "id": "g1",
+  "title": "A1 испит (Start Deutsch 1)",
+  "short": "A1 испит",
+  "lessons": [
+   {
+    "id": "y01",
+    "title": "A1 читање: пораки, огласи, табли",
+    "sub": "Lesen Teil 1, 2 и 3 · 25 минути",
+    "level": "A1",
+    "items": 48,
+    "vocab": 12
+   },
+   {
+    "id": "y02",
+    "title": "A1 слушање: разговори и соопштенија",
+    "sub": "Hören Teil 1, 2 и 3 · секој текст двапати",
+    "level": "A1",
+    "items": 33,
+    "vocab": 8
+   },
+   {
+    "id": "y03",
+    "title": "A1 пишување: формулар и кратка порака",
+    "sub": "Schreiben Teil 1 (формулар) и Teil 2 (околу 30 збора)",
+    "level": "A1",
+    "items": 45,
+    "vocab": 10
+   },
+   {
+    "id": "y04",
+    "title": "A1 зборување: претставување, прашања, молби",
+    "sub": "Sprechen Teil 1, 2 и 3",
+    "level": "A1",
+    "items": 31,
+    "vocab": 8
+   }
+  ]
+ },
+ {
+  "id": "a2",
+  "title": "A2 испит: подготовка",
+  "short": "A2 испит",
+  "lessons": [
+   {
+    "id": "x01",
+    "title": "Читање: новинска вест и информативна табла",
+    "sub": "Lesen Teil 1 и 2 · 30 минути за сите 4 дела",
+    "level": "A2",
+    "items": 95,
+    "vocab": 25
+   },
+   {
+    "id": "x02",
+    "title": "Читање: е-пошта и огласи",
+    "sub": "Lesen Teil 3 и 4",
+    "level": "A2",
+    "items": 90,
+    "vocab": 25
+   },
+   {
+    "id": "x03",
+    "title": "Слушање: соопштенија и разговори",
+    "sub": "Hören Teil 1 и 2 · допри ▶ за да слушнеш",
+    "level": "A2",
+    "items": 77,
+    "vocab": 20
+   },
+   {
+    "id": "x04",
+    "title": "Слушање: кратки разговори и интервју",
+    "sub": "Hören Teil 3 и 4",
+    "level": "A2",
+    "items": 67,
+    "vocab": 19
+   },
+   {
+    "id": "x05",
+    "title": "Пишување: SMS и е-пошта",
+    "sub": "Schreiben Teil 1 (20–30 збора) и Teil 2 (30–40 збора)",
+    "level": "A2",
+    "items": 69,
+    "vocab": 19
+   },
+   {
+    "id": "x06",
+    "title": "Зборување: прашања, раскажување, договор",
+    "sub": "Sprechen Teil 1, 2 и 3",
+    "level": "A2",
+    "items": 66,
+    "vocab": 19
+   }
+  ]
+ },
+ {
+  "id": "b1",
+  "title": "B1 испит",
+  "short": "B1 испит",
+  "lessons": [
+   {
+    "id": "z01",
+    "title": "B1 читање: блог, статија, огласи, мислења",
+    "sub": "Lesen Teil 1–5 · 65 минути",
+    "level": "B1",
+    "items": 49,
+    "vocab": 12
+   },
+   {
+    "id": "z02",
+    "title": "B1 слушање: соопштенија, водич, разговор, дебата",
+    "sub": "Hören Teil 1–4 · околу 40 минути",
+    "level": "B1",
+    "items": 34,
+    "vocab": 8
+   },
+   {
+    "id": "z03",
+    "title": "B1 пишување: лична порака, мислење, формална порака",
+    "sub": "Schreiben Teil 1 (80 збора), Teil 2 (80 збора), Teil 3 (40 збора)",
+    "level": "B1",
+    "items": 37,
+    "vocab": 8
+   },
+   {
+    "id": "z04",
+    "title": "B1 зборување: планирање, презентација, дискусија",
+    "sub": "Sprechen Teil 1, 2 и 3 · во пар",
+    "level": "B1",
+    "items": 29,
+    "vocab": 7
+   }
+  ]
+ },
+ {
+  "id": "bau",
+  "title": "Германски на градилиште",
+  "short": "На градилиште",
+  "lessons": [
+   {
+    "id": "b01",
+    "title": "Алат",
+    "sub": "Werkzeug: што ми треба, дај ми, каде е",
+    "level": "A1.1",
+    "items": 117,
+    "vocab": 31
+   },
+   {
+    "id": "b02",
+    "title": "PV материјал",
+    "sub": "Module, Schienen, Klemmen, Kabel",
+    "level": "A1.1",
+    "items": 110,
+    "vocab": 30
+   },
+   {
+    "id": "b03",
+    "title": "Безбедност",
+    "sub": "Sicherheit: PSA, забрани, правила",
+    "level": "A1.1",
+    "items": 111,
+    "vocab": 30
+   },
+   {
+    "id": "b04",
+    "title": "На покривот",
+    "sub": "Auf dem Dach: позиција, нагоре, надолу",
+    "level": "A1.2",
+    "items": 103,
+    "vocab": 30
+   },
+   {
+    "id": "b05",
+    "title": "Упатства од шефот",
+    "sub": "Anweisungen: Imperativ, ред на работа",
+    "level": "A1.2",
+    "items": 104,
+    "vocab": 30
+   },
+   {
+    "id": "b06",
+    "title": "Со клиентот",
+    "sub": "Beim Kunden: учтиво, Sie, објаснување",
+    "level": "A2.1",
+    "items": 104,
+    "vocab": 28
+   },
+   {
+    "id": "b07",
+    "title": "Проблеми",
+    "sub": "Probleme melden: нешто е расипано, фали, доцниме",
+    "level": "A2.1",
+    "items": 101,
+    "vocab": 29
+   },
+   {
+    "id": "b08",
+    "title": "Мерки и бројки",
+    "sub": "Maße, Zahlen, Einheiten",
+    "level": "A2.1",
+    "items": 103,
+    "vocab": 28
+   },
+   {
+    "id": "b09",
+    "title": "DC и електрика",
+    "sub": "Strom, Kabel, Stecker, Messung",
+    "level": "A2.2",
+    "items": 101,
+    "vocab": 26
+   },
+   {
+    "id": "b10",
+    "title": "Примопредавање",
+    "sub": "Abnahme, Protokoll, Perfekt",
+    "level": "A2.2",
+    "items": 99,
+    "vocab": 26
+   }
+  ]
+ },
+ {
+  "id": "alltag",
+  "title": "Германски за секој ден",
+  "short": "Секој ден",
+  "lessons": [
+   {
+    "id": "c01",
+    "title": "Чај или кафе?",
+    "sub": "Прв контакт: нарачува пијалак, ја / nein, bitte / danke",
+    "level": "A1.1",
+    "items": 107,
+    "vocab": 32
+   },
+   {
+    "id": "c02",
+    "title": "Мало пазарување",
+    "sub": "Карта на градот, марки, цени, бројки",
+    "level": "A1.1",
+    "items": 105,
+    "vocab": 29
+   },
+   {
+    "id": "c03",
+    "title": "Десно или лево?",
+    "sub": "Прашува за пат и дава насоки",
+    "level": "A1.1",
+    "items": 102,
+    "vocab": 30
+   },
+   {
+    "id": "c04",
+    "title": "Соба со туш",
+    "sub": "Хотел и сместување (важно за монтерите на терен!)",
+    "level": "A1.1",
+    "items": 106,
+    "vocab": 30
+   },
+   {
+    "id": "c05",
+    "title": "Во ресторан",
+    "sub": "Мени, нарачка, вкус, плаќање",
+    "level": "A1.1",
+    "items": 107,
+    "vocab": 30
+   },
+   {
+    "id": "c06",
+    "title": "Во два и пол",
+    "sub": "Време, термини, работно време, возен ред",
+    "level": "A1.2",
+    "items": 100,
+    "vocab": 29
+   },
+   {
+    "id": "c07",
+    "title": "Разгледување на градот",
+    "sub": "Туристичка тура, билети, знаменитости, Berlin-Mitte",
+    "level": "A1.2",
+    "items": 105,
+    "vocab": 30
+   },
+   {
+    "id": "c08",
+    "title": "Јас … а Вие?",
+    "sub": "Запознавање: име, потекло, работа, живеалиште",
+    "level": "A1.2",
+    "items": 99,
+    "vocab": 30
+   },
+   {
+    "id": "c09",
+    "title": "Вчера и завчера",
+    "sub": "Неодамнешно минато со Perfekt",
+    "level": "A1.2",
+    "items": 95,
+    "vocab": 30
+   },
+   {
+    "id": "c10",
+    "title": "Потекло",
+    "sub": "Земји, националности, јазици",
+    "level": "A1.2",
+    "items": 100,
+    "vocab": 28
+   },
+   {
+    "id": "c11",
+    "title": "Семејство и работа",
+    "sub": "Дом и работа, работно време, плата",
+    "level": "A2.1",
+    "items": 106,
+    "vocab": 30
+   },
+   {
+    "id": "c12",
+    "title": "Досега: повторување",
+    "sub": "Повторување на темите 1–11 во една приказна",
+    "level": "A2.1",
+    "items": 58,
+    "vocab": 14
+   },
+   {
+    "id": "c13",
+    "title": "Што планирате?",
+    "sub": "Договарање средба, покани, предлози",
+    "level": "A2.1",
+    "items": 82,
+    "vocab": 23
+   },
+   {
+    "id": "c14",
+    "title": "Навистина одлично!",
+    "sub": "Мислење, допаѓање, gefallen, музика",
+    "level": "A2.1",
+    "items": 85,
+    "vocab": 24
+   },
+   {
+    "id": "c15",
+    "title": "Слободно време",
+    "sub": "Хоби, спорт, викенд, колку често",
+    "level": "A2.1",
+    "items": 83,
+    "vocab": 25
+   },
+   {
+    "id": "c16",
+    "title": "Брзо да закрепнеш!",
+    "sub": "Кај доктор: симптоми, тело, аптека",
+    "level": "A2.2",
+    "items": 105,
+    "vocab": 30
+   },
+   {
+    "id": "c17",
+    "title": "Ништо страшно!",
+    "sub": "Несреќа, повреда, безбедност на работа",
+    "level": "A2.2",
+    "items": 97,
+    "vocab": 28
+   },
+   {
+    "id": "c18",
+    "title": "Во банка",
+    "sub": "Сметка, пари, плаќање, менување",
+    "level": "A2.2",
+    "items": 98,
+    "vocab": 27
+   },
+   {
+    "id": "c19",
+    "title": "Разлики",
+    "sub": "Споредби: Германија и Македонија",
+    "level": "A2.2",
+    "items": 82,
+    "vocab": 23
+   },
+   {
+    "id": "c20",
+    "title": "Поглед назад и планови",
+    "sub": "Минато (Perfekt, Präteritum) и иднина (werden, Pläne)",
+    "level": "A2.2",
+    "items": 84,
+    "vocab": 24
+   }
+  ]
+ },
+ {
+  "id": "vezbi",
+  "title": "Вежбалник A1–B2",
+  "short": "Вежбалник",
+  "lessons": [
+   {
+    "id": "v01",
+    "title": "A1 граматика: глаголи, членови, ред на зборови",
+    "sub": "sein, haben, e→i глаголи, Akkusativ, nicht / kein, глаголот на 2. место",
+    "level": "A1.1",
+    "items": 56,
+    "vocab": 14
+   },
+   {
+    "id": "v02",
+    "title": "A1 ситуации: пекара, градилиште, време",
+    "sub": "Дијалози, кратки одговори, колку е часот",
+    "level": "A1.2",
+    "items": 54,
+    "vocab": 12
+   },
+   {
+    "id": "v03",
+    "title": "A1 слушање: запознавање и работна недела",
+    "sub": "Слушни го текстот, па одговори",
+    "level": "A1.2",
+    "items": 26,
+    "vocab": 6
+   },
+   {
+    "id": "v04",
+    "title": "A2 граматика: Perfekt, Dativ, модални, weil",
+    "sub": "haben или sein, кому?, müssen / dürfen / können, споредна реченица",
+    "level": "A2.1",
+    "items": 54,
+    "vocab": 13
+   },
+   {
+    "id": "v05",
+    "title": "A2 ситуации: доктор, болнување, порака од шефот",
+    "sub": "Ме боли …, се јавувам болен, читање кратка порака",
+    "level": "A2.2",
+    "items": 51,
+    "vocab": 12
+   },
+   {
+    "id": "v06",
+    "title": "A2 слушање: телефонски разговор и вест",
+    "sub": "Слушни, па одговори; на испит текстот се слуша двапати",
+    "level": "A2.2",
+    "items": 31,
+    "vocab": 8
+   },
+   {
+    "id": "v07",
+    "title": "B1 граматика: споредни реченици, пасив, Konjunktiv II",
+    "sub": "dass, ob, релативни реченици, werden + Partizip, hätte / würde, zu + инфинитив, Genitiv",
+    "level": "B1.1",
+    "items": 49,
+    "vocab": 11
+   },
+   {
+    "id": "v08",
+    "title": "B1 работа: клиент, инвертер, проблем на градилиште",
+    "sub": "Објаснување на клиент, технички текст, пријавување проблем",
+    "level": "B1.2",
+    "items": 51,
+    "vocab": 12
+   },
+   {
+    "id": "v09",
+    "title": "B1 слушање: упатство за безбедност и говорна порака",
+    "sub": "Подолги текстови: слушај детали",
+    "level": "B1.2",
+    "items": 28,
+    "vocab": 7
+   },
+   {
+    "id": "v10",
+    "title": "B2 граматика: пасив со модал, Konjunktiv I, конектори",
+    "sub": "muss geprüft werden, nachdem, trotz, er sei, je … desto, номинализација, партиципи",
+    "level": "B2.1",
+    "items": 48,
+    "vocab": 12
+   },
+   {
+    "id": "v11",
+    "title": "B2 работа: поплака, договор, е-пошта",
+    "sub": "Смирено одговарање на поплака, читање договор, формална порака",
+    "level": "B2.2",
+    "items": 48,
+    "vocab": 12
+   },
+   {
+    "id": "v12",
+    "title": "B2 слушање: вести и разговор на состанок",
+    "sub": "Брз говор, повеќе детали, мислење",
+    "level": "B2.2",
+    "items": 27,
+    "vocab": 7
+   }
+  ]
+ },
+ {
+  "id": "fit",
+  "title": "Deutschkurs: текстови за читање",
+  "short": "Читанка",
+  "lessons": [
+   {
+    "id": "f01",
+    "title": "Zahra и Али",
+    "sub": "Личности, sein / haben, müssen, роденден",
+    "level": "A1.1",
+    "items": 77,
+    "vocab": 20
+   },
+   {
+    "id": "f02",
+    "title": "Martina, Paul и Anton",
+    "sub": "Слободно време, kein / keine, националности",
+    "level": "A1.1",
+    "items": 77,
+    "vocab": 20
+   },
+   {
+    "id": "f03",
+    "title": "Nathalie и Hans-Peter",
+    "sub": "Датум на раѓање, професии, семејство",
+    "level": "A1.1",
+    "items": 77,
+    "vocab": 20
+   },
+   {
+    "id": "f04",
+    "title": "Anwar има забоболка",
+    "sub": "Тело, кај забар, разделни глаголи",
+    "level": "A1.2",
+    "items": 72,
+    "vocab": 20
+   },
+   {
+    "id": "f05",
+    "title": "Покана и телефон",
+    "sub": "Die Einladung · Am Telefon · Auf der Straße",
+    "level": "A1.2",
+    "items": 75,
+    "vocab": 20
+   },
+   {
+    "id": "f06",
+    "title": "Asifa и Harun готват",
+    "sub": "Намирници, кујна, zuerst / dann",
+    "level": "A1.2",
+    "items": 76,
+    "vocab": 20
+   },
+   {
+    "id": "f07",
+    "title": "Сосема обичен ден",
+    "sub": "Дневна рутина, повратни глаголи, deshalb",
+    "level": "A2.1",
+    "items": 73,
+    "vocab": 20
+   },
+   {
+    "id": "f08",
+    "title": "Во пекара и каде се клучевите?",
+    "sub": "Купување, количини, предлози за место",
+    "level": "A2.1",
+    "items": 77,
+    "vocab": 20
+   },
+   {
+    "id": "f09",
+    "title": "Мојот дедо и Rafik Schami",
+    "sub": "Perfekt во раскажување, професии, историја",
+    "level": "A2.1",
+    "items": 77,
+    "vocab": 19
+   },
+   {
+    "id": "f10",
+    "title": "Кај доктор",
+    "sub": "Симптоми, Dativ со „weh tun“, рецепт",
+    "level": "A2.2",
+    "items": 75,
+    "vocab": 19
+   },
+   {
+    "id": "f11",
+    "title": "Новиот стан",
+    "sub": "Барање стан, споредба, цени и квадрати",
+    "level": "A2.2",
+    "items": 78,
+    "vocab": 20
+   },
+   {
+    "id": "f12",
+    "title": "Возачка и Kelvin Doe",
+    "sub": "Модални глаголи, Passiv, Perfekt",
+    "level": "A2.2",
+    "items": 74,
+    "vocab": 19
+   }
+  ]
+ },
+ {
+  "id": "dib",
+  "title": "Deutsch im Blick",
+  "short": "Deutsch im Blick",
+  "lessons": [
+   {
+    "id": "d01",
+    "title": "Пристигнување",
+    "sub": "Ankunft in Würzburg: поздрави, бројки, бои, пари и телефон",
+    "level": "A1.1",
+    "items": 180,
+    "vocab": 52
+   },
+   {
+    "id": "d02",
+    "title": "Стан, компјутер и време",
+    "sub": "An der Uni: Akkusativ, kein/nicht, ADUSO, часот",
+    "level": "A1.1",
+    "items": 178,
+    "vocab": 50
+   },
+   {
+    "id": "d03",
+    "title": "Секојдневие, продавници и намирници",
+    "sub": "Der Alltag: глаголи со промена, превоз, продавници",
+    "level": "A1.1",
+    "items": 194,
+    "vocab": 54
+   },
+   {
+    "id": "d04",
+    "title": "Слободно време и излегување",
+    "sub": "Freizeit: модални глаголи, хоби, кино, спорт",
+    "level": "A1.2",
+    "items": 150,
+    "vocab": 45
+   },
+   {
+    "id": "d05",
+    "title": "Семејство, празници и прослави",
+    "sub": "Familie, Feste: Dativ, присвојни, Perfekt",
+    "level": "A1.2",
+    "items": 137,
+    "vocab": 38
+   },
+   {
+    "id": "d06",
+    "title": "Патување и времето",
+    "sub": "Reisen: Perfekt, разделни глаголи, Wo/Wohin, временска прогноза",
+    "level": "A2.1",
+    "items": 150,
+    "vocab": 44
+   },
+   {
+    "id": "d07",
+    "title": "Здравје и фитнес",
+    "sub": "Gesundheit: повратни глаголи, императив, weil/dass, кај доктор",
+    "level": "A2.1",
+    "items": 169,
+    "vocab": 52
+   },
+   {
+    "id": "d08",
+    "title": "Живот од соништата: врски, живеење, кариера",
+    "sub": "Traumleben: Konjunktiv II, наставки на придавки, работа",
+    "level": "A2.1",
+    "items": 152,
+    "vocab": 45
+   },
+   {
+    "id": "d09",
+    "title": "Што е германско? Околина и енергија",
+    "sub": "Was ist deutsch: животна средина, наставки, зависни реченици",
+    "level": "A2.2",
+    "items": 142,
+    "vocab": 41
+   },
+   {
+    "id": "d10",
+    "title": "Берлин, историја и патоказ",
+    "sub": "Auf nach Berlin!: Präteritum, историја, прашање за пат",
+    "level": "A2.2",
+    "items": 138,
+    "vocab": 40
+   }
+  ]
+ }
+]

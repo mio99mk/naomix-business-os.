@@ -12,6 +12,22 @@ const vocabBase = await load('german/vocab.json');
 const grammar = await load('german/grammar-de.json');
 const quotes = await load('quotes.json');
 const vocabById = new Map(vocabBase.map(v => [v.id, v]));
+const vocabByDe = new Map(vocabBase.map(v => [v.de.toLowerCase(), v.id]));
+const courseIndex = await load('german/courses/index.json');
+const courseCache = new Map();
+const course = async id => {
+  if (!courseIndex.some(c => c.id === id)) return null;
+  if (!courseCache.has(id)) courseCache.set(id, await load(`german/courses/${id}.json`));
+  return courseCache.get(id);
+};
+const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim();
+// Server-side checking where the answer is known; match and sort are graded by the page.
+function gradeItem(item, answer, ok) {
+  if (item.k === 'mc' || item.k === 'tf') return norm(answer) === norm(item.o[0]);
+  if (item.k === 'gap') return item.a.some(a => norm(a) === norm(answer));
+  if (item.k === 'ord') return norm(item.a[0]) === norm(answer);
+  return ok === true;
+}
 const booksDir = process.env.BOOKS_DIR || join(homedir(), 'naomix-pro-data', 'books');
 const bookLimit = 100 * 1024 * 1024;
 
@@ -86,6 +102,35 @@ export async function training({path, method, req, res, userId, pool, body, send
   }
   if (route[0] === 'grammar' && method === 'GET') return reply(200, grammar);
 
+  // ---------- Lernen courses ----------
+  if (route[0] === 'courses') {
+    if (route.length === 1 && method === 'GET') {
+      const rows = (await pool.query('SELECT course, lesson, COUNT(*) AS seen, SUM(learned_at IS NOT NULL) AS learned FROM lesson_progress WHERE user_id=? GROUP BY course, lesson', [userId])).rows;
+      const key = new Map(rows.map(r => [r.course + '/' + r.lesson, {seen: Number(r.seen), learned: Number(r.learned)}]));
+      return reply(200, courseIndex.map(c => ({...c, lessons: c.lessons.map(l => ({...l, ...(key.get(c.id + '/' + l.id) || {seen: 0, learned: 0})}))})));
+    }
+    const c = await course(route[1]);
+    const lesson = c?.lessons.find(l => l.id === route[2]);
+    if (!lesson) return reply(404, {error: 'Lesson not found'});
+    if (route.length === 3 && method === 'GET') {
+      const progress = (await pool.query('SELECT item_id, right_count, wrong_count, streak, learned_at FROM lesson_progress WHERE user_id=? AND course=? AND lesson=?', [userId, c.id, lesson.id])).rows;
+      return reply(200, {course: {id: c.id, title: c.title, short: c.short}, ...lesson, vocabIds: lesson.vocab.map(v => vocabByDe.get(v.de.toLowerCase())).filter(Boolean),
+        progress: Object.fromEntries(progress.map(p => [p.item_id, {right: p.right_count, wrong: p.wrong_count, streak: p.streak, learned: !!p.learned_at}]))});
+    }
+    if (route[3] === 'answer' && method === 'POST') {
+      const input = await body();
+      const item = lesson.items.find(i => i.id === input?.item);
+      if (!item || (input.answer != null && (typeof input.answer !== 'string' || input.answer.length > 500))) return reply(422, {error: 'Invalid answer'});
+      const ok = gradeItem(item, input.answer, input.ok);
+      await pool.query(`INSERT INTO lesson_progress(user_id,item_id,course,lesson,right_count,wrong_count,streak,learned_at) VALUES(?,?,?,?,?,?,?,NULL)
+        ON DUPLICATE KEY UPDATE right_count=right_count+VALUES(right_count), wrong_count=wrong_count+VALUES(wrong_count), streak=IF(VALUES(right_count)=1, streak+1, 0),
+        learned_at=IF(learned_at IS NULL AND VALUES(right_count)=1 AND streak>=2, UTC_TIMESTAMP(3), learned_at), last_at=UTC_TIMESTAMP(3)`,
+        [userId, item.id, c.id, lesson.id, ok ? 1 : 0, ok ? 0 : 1, ok ? 1 : 0]);
+      const p = (await pool.query('SELECT right_count, wrong_count, streak, learned_at FROM lesson_progress WHERE user_id=? AND item_id=?', [userId, item.id])).rows[0];
+      return reply(200, {ok, expected: ok ? undefined : (item.k === 'mc' || item.k === 'tf' ? item.o[0] : item.k === 'gap' || item.k === 'ord' ? item.a[0] : undefined), progress: {right: p.right_count, wrong: p.wrong_count, streak: p.streak, learned: !!p.learned_at}});
+    }
+  }
+
   // ---------- German vocabulary ----------
   if (route[0] === 'vocab') {
     if (route.length === 1 && method === 'GET') {
@@ -98,6 +143,8 @@ export async function training({path, method, req, res, userId, pool, body, send
       if (type) list = list.filter(v => v.type === type);
       if (status) list = list.filter(v => v.progress.status === status);
       if (term) list = list.filter(v => v.de.toLowerCase().includes(term) || v.mk.toLowerCase().includes(term));
+      const ids = query.get('ids');
+      if (ids) { const set = new Set(ids.split(',').slice(0, 500)); list = list.filter(v => set.has(v.id)); }
       if (status === 'due') list.sort((a, b) => Date.parse(a.progress.due_at) - Date.parse(b.progress.due_at));
       const offset = Math.max(0, Number(query.get('offset')) || 0), limit = Math.min(200, Math.max(1, Number(query.get('limit')) || 50));
       return reply(200, {total: list.length, items: list.slice(offset, offset + limit)});
