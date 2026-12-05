@@ -2,6 +2,9 @@
 
 Details, evidence and blockers for each version are in `docs/PROJECT-HANDOFF.md`.
 
+## 0.23.0 — 2026-12-05
+- Compliance (module 07): 26 verified obligations for SK/DE/EU with sources and check date, state/note/validity per workspace, renewal reminders and 10-month site warnings in the command centre, 12-month site counter (DBA DE–SK), minimum wages 2026–2028, timeline 2025–2030.
+
 ## 0.22.0 — 2026-12-05
 - Sessions: list of signed-in devices, end one device, end all others.
 - Database backups: daily gzipped JSON in the private data folder (14 kept), create, verify and download in Security; restore into an empty database tested.
