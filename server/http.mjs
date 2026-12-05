@@ -5,6 +5,7 @@ import {extname, join, normalize, sep} from 'node:path';
 import {academy} from './academy.mjs';
 import {handleDocuments} from './documents.mjs';
 import {journal} from './journal.mjs';
+import {training} from './training.mjs';
 import {verifyPassword, hashPassword, token, digest} from './auth.mjs';
 import {verifyNaomixId} from './identity.mjs';
 
@@ -66,7 +67,8 @@ export function createApp({pool, origin, distDir, trustProxy = false, identity =
       res.end(JSON.stringify(data));
     };
     try {
-      const path = new URL(req.url, origin).pathname;
+      const url = new URL(req.url, origin);
+      const path = url.pathname;
       const method = req.method;
       if (!path.startsWith('/api/') && path !== '/health') {
         if (await serveStatic(path, req, res)) return;
@@ -134,6 +136,7 @@ export function createApp({pool, origin, distDir, trustProxy = false, identity =
         return send(200, {ok: true});
       }
       if (await handleDocuments({path, method, req, res, pool, userId, send})) return;
+      if (await training({path, method, req, res, userId, pool, body: () => readJson(req), send, query: url.searchParams})) return;
       if (await academy({path, method, userId, pool, body: () => readJson(req), send})) return;
       if (await journal({path, method, userId, pool, body: () => readJson(req), send})) return;
       const match = path.match(/^\/api\/v1\/workspaces\/([^/]+)\/records(?:\/([^/]+))?$/);

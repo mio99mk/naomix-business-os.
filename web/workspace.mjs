@@ -209,7 +209,9 @@ function render(){
     const tasks=data.records.filter(r=>r.kind==='task'),done=tasks.filter(r=>r.status==='done').length;
     const plan=panel('Напредок на задачите'),progress=el('progress');progress.max=tasks.length||1;progress.value=done;progress.setAttribute('aria-label','Завршени задачи');
     plan.append(el('p',done+' од '+tasks.length+' завршени','figure'),progress);
-    view.append(plan,records('Список на задачи',['task']));
+    const train=panel('Тренинг');const go=el('a','Отвори: германски 10×, мисли напамет, навики, книги →');go.href='train.html';
+    train.append(el('p','Дневната рутина за учење и навики.'),go);
+    view.append(train,plan,records('Список на задачи',['task']));
   }else if(area==='Self')view.append(records('Цели и навики',personalKinds),journal('memory','Контекст и меморија'));
   else if(area==='Academy'){
     const link=el('a','Отвори академија →');link.href='academy.html';view.append(link,records('План за учење',['lesson']));

@@ -8,7 +8,7 @@
     "build": "node deployment/build-static.mjs",
     "start": "node server/app.mjs",
     "bootstrap": "node server/bootstrap.mjs",
-    "test:integration": "node tests/integration/workspace.mjs",
+    "test:integration": "node tests/integration/workspace.mjs && node tests/integration/training.mjs",
     "migrate": "node server/bootstrap.mjs"
   },
   "engines": {
