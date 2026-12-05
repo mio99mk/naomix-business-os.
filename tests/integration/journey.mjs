@@ -224,8 +224,32 @@ try {
   assert.match(ical, /BEGIN:VALARM/);
   assert.ok(ical.split('\r\n').every(l => Buffer.byteLength(l) <= 75), 'lines folded');
   assert.equal((await fetch(rem.cal.replace('https://naomix.invalid', base).slice(0, -1) + (rem.cal.endsWith('0') ? '1' : '0'))).status, 404, 'wrong key');
+  // Retiring the old Journey: verified backup first, exact phrase, folder moved not deleted, redirect left behind
+  const {existsSync} = await import('node:fs');
+  const {readFile: rf, readdir: rd} = await import('node:fs/promises');
+  const api = (p, body) => fetch(base + p, {method: body ? 'POST' : 'GET', headers: {Origin: origin, Cookie: cookie, 'Content-Type': 'application/json'}, body: body && JSON.stringify(body)});
+  assert.equal((await (await api('/api/v1/journey/archive')).json()).archive, null);
+  assert.equal((await api('/api/v1/journey/retire', {confirm: 'ИЗБРИШИ СТАРА JOURNEY'})).status, 409, 'no retire without a verified backup');
+  assert.equal((await api('/api/v1/journey/archive', {})).status, 422);
+  const arch = (await (await api('/api/v1/journey/archive', {confirm: true})).json()).archive;
+  assert.equal(arch.verified, true);
+  assert.deepEqual([arch.data['fokus.sqlite'].rows, arch.data['fokus.sqlite'].copyRows], [4, 4]);
+  assert.deepEqual(arch.code, ['journey', 'fokus']);
+  assert.ok(existsSync(join(tmp, 'pro', 'journey-site', 'journey', 'index.php')), 'private copy for naomix.pro');
+  assert.ok(existsSync(join(tmp, 'pro', 'backups', arch.dir, 'data', 'fokus_files', 'a'.repeat(24))));
+  assert.equal((await api('/api/v1/journey/retire', {confirm: 'избриши'})).status, 422, 'exact phrase only');
+  const ret = await (await api('/api/v1/journey/retire', {confirm: 'ИЗБРИШИ СТАРА JOURNEY'})).json();
+  assert.deepEqual([ret.moved, ret.redirect], [true, true]);
+  assert.match(await rf(join(tmp, 'site', 'journey', 'index.php'), 'utf8'), /Location: https:\/\/naomix\.pro\/journey\//);
+  assert.ok(!existsSync(join(tmp, 'site', 'journey', 'gate.inc.php')), 'old Journey gone from the site');
+  assert.ok((await rd(join(tmp, 'pro', 'backups', arch.dir, 'removed-from-naomix.eu', 'journey'))).includes('gate.inc.php'), 'moved into the backup, restorable');
+  assert.equal((await (await api('/api/v1/journey/retire', {confirm: 'ИЗБРИШИ СТАРА JOURNEY'})).json()).already, true, 'second run changes nothing');
+  const after = await fetch(base + '/journey/', {headers: {Cookie: cookie}});
+  assert.ok((await after.text()).includes('JOURNEY PAGE'), 'naomix.pro keeps serving Journey from its private copy');
+  assert.equal((await fetch(base + '/journey/doc.php?f=sara', {headers: {Cookie: cookie}})).headers.get('content-type'), 'application/pdf');
+  assert.equal((await fetch(base + '/fokus/img/sky.jpg')).status, 200);
   // Logout through Journey's own button ends the NAOMIX PRO session
   assert.equal((await fetch(base + '/login/api.php?a=logout', {method: 'POST', headers: {Origin: origin, 'X-NX': '1', Cookie: cookie, 'Content-Type': 'application/json'}, body: '{}'})).status, 200);
   assert.equal((await fk('all')).status, 401);
-  console.log('Passed Journey integration: gate, assets, private PDF, CSRF, transfer (ids, habits, mood, stats, history, settings, files), items, delta, restore, hlog, mood, ppatch, stats, files, import, AI (Claude, Gemini, ChatGPT, keys hidden, budget), iCal work days, company lookup (RPO, VIES), reminders (VAPID push, once, gone subs, calendar feed), not-yet functions, logout.');
+  console.log('Passed Journey integration: gate, assets, private PDF, CSRF, transfer (ids, habits, mood, stats, history, settings, files), items, delta, restore, hlog, mood, ppatch, stats, files, import, AI (Claude, Gemini, ChatGPT, keys hidden, budget), iCal work days, company lookup (RPO, VIES), reminders (VAPID push, once, gone subs, calendar feed), retire old Journey (verified backup, phrase, move, redirect), not-yet functions, logout.');
 } finally { app.close(); await pool.end(); }
