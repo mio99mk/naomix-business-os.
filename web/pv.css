@@ -21,3 +21,23 @@ canvas.sign{width:100%;height:180px;background:#fff;border-radius:12px;border:1p
   #print table{width:100%;border-collapse:collapse;margin:3mm 0}#print td,#print th{border:1px solid #999;padding:1.6mm 2mm;text-align:left;vertical-align:top}
   #print .sig{height:28mm;border:1px solid #999}#print .muted{color:#444}
 }
+.pt-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:14px;background:var(--s1,var(--s2))}
+.pt{border-collapse:collapse;width:100%;min-width:760px;font-size:.86rem}
+.pt th,.pt td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:6px;vertical-align:top;text-align:left}
+.pt thead th{position:sticky;top:0;background:var(--s2);font-weight:650;white-space:nowrap}
+.pt tbody th{position:sticky;left:0;background:var(--s2);min-width:110px;font-weight:650;z-index:1}
+.pt .we{background:color-mix(in srgb,var(--s2) 70%,transparent)}
+.pt .today{box-shadow:inset 0 3px 0 var(--lime)}
+.pt-cell{cursor:pointer;min-width:92px;height:64px}
+.pt-cell:hover,.pt-cell:focus-visible{outline:2px solid var(--lime);outline-offset:-2px}
+.pt-chip{display:inline-block;color:#0b0f12;border-radius:6px;padding:1px 6px;font-weight:700;font-size:.8rem}
+.pt-sub{display:block;font-size:.75rem;line-height:1.2;margin-top:3px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.pt-note{display:block;font-size:.72rem;color:var(--muted);margin-top:2px}
+.pt-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
+.gantt{display:grid;gap:6px;overflow-x:auto}
+.g-head{display:grid;grid-template-columns:repeat(8,1fr);margin-left:min(34%,170px);font-size:.72rem;color:var(--muted);min-width:420px}
+.g-row{display:grid;grid-template-columns:min(34%,170px) 1fr;align-items:center;gap:8px;min-width:560px}
+.g-label{font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g-track{position:relative;height:24px;background:repeating-linear-gradient(90deg,var(--s2) 0 calc(12.5% - 1px),var(--line) calc(12.5% - 1px) 12.5%);border-radius:6px}
+.g-bar{position:absolute;top:3px;bottom:3px;border-radius:5px;color:#0b0f12;font-size:.7rem;font-weight:700;padding:0 4px;display:flex;align-items:center;overflow:hidden;white-space:nowrap}
+.g-today{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--red);z-index:1}

@@ -3,6 +3,8 @@ import {$, el, api, toast, workspaceOf, eur, bars} from './common.mjs';
 const statusNames = {planned: 'План', montage: 'Монтажа', dc_done: 'DC', ac_done: 'AC', accepted: 'Готово'};
 const kindIcon = {invoice: '€', pv: '☀', partner: '🪪', record: '📌', risk: '⚠', contract: '📄', crm: '☎'};
 let ws;
+// Macedonian date without relying on the device's locale data.
+const mkDate = iso => { const d = new Date(iso + 'T12:00:00Z'); return `${['недела', 'понеделник', 'вторник', 'среда', 'четврток', 'петок', 'сабота'][d.getUTCDay()]}, ${d.getUTCDate()} ${['јануари', 'февруари', 'март', 'април', 'мај', 'јуни', 'јули', 'август', 'септември', 'октомври', 'ноември', 'декември'][d.getUTCMonth()]}`; };
 async function show() {
   const view = $('view');
   let K;
@@ -11,7 +13,7 @@ async function show() {
   const tile = (big, label, sub, warn) => el('div', {class: 'card stat'}, el('span', {class: 'eyebrow', text: label}), el('b', {style: warn ? 'color:var(--red)' : '', text: big}), sub ? el('span', {class: 'small muted', text: sub}) : null);
   const diff = t.hoursThisWeek - t.hoursLastWeek;
   view.replaceChildren(
-    el('p', {class: 'eyebrow', text: 'Командна табла · ' + new Date(K.date + 'T12:00:00Z').toLocaleDateString('mk-MK', {weekday: 'long', day: 'numeric', month: 'long'})}),
+    el('p', {class: 'eyebrow', text: 'Командна табла · ' + mkDate(K.date)}),
     el('h1', {text: 'KPI и рокови'}),
     el('p', {class: 'muted', id: 'takeaway', text: overdue.length ? `${overdue.length} работи доцнат. Прво нив.` : K.alerts.length ? `Ништо не доцни. ${K.alerts.length} рокови во следните 3 недели.` : 'Ништо не доцни и нема рокови во следните 3 недели.'}),
     el('div', {class: 'grid', id: 'tiles'},

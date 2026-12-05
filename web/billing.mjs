@@ -127,6 +127,9 @@ async function detail(id) {
     d.kind === 'quote' && d.status === 'sent' ? el('button', {class: 'btn ghost', onclick: () => status('rejected'), text: 'Одбиена'}) : null,
     d.kind === 'quote' && d.status === 'accepted' ? el('button', {class: 'btn', onclick: async () => { try { const inv = await api('billing', 'POST', {kind: 'invoice', from_quote: id}); toast('Фактура ' + inv.number); detail(inv.id); } catch (e) { toast(e.message); } }, text: '→ Направи фактура'}) : null,
     d.kind === 'invoice' && d.status === 'sent' ? el('button', {class: 'btn', onclick: () => paymentForm(d), text: '+ Плаќање'}) : null,
+    d.kind === 'invoice' && d.status === 'sent' && d.overdue && (d.reminders || []).length < 3 ? el('button', {class: 'btn ghost', style: 'color:var(--red)', onclick: async () => {
+      if (!confirm('Да се запише нова опомена (нов рок) и да се отвори германскиот текст?')) return;
+      try { const r = await api(`billing/${id}/reminders`, 'POST', {}); letter(r); } catch (e) { toast(e.message); } }, text: ['Потсетување', 'Опомена', 'Последна опомена'][(d.reminders || []).length] + ' ✉'}) : null,
     ['draft', 'sent'].includes(d.status) && !d.payments.length ? el('button', {class: 'btn ghost', onclick: () => { if (confirm('Да се откаже документот?')) status('cancelled'); }, text: 'Откажи'}) : null,
     d.status === 'draft' ? el('button', {class: 'btn ghost', onclick: async () => { if (confirm('Да се избрише нацртот?')) { await api('billing/' + id, 'DELETE'); list(); } }, text: 'Избриши'}) : null);
   view.replaceChildren(el('button', {class: 'btn ghost', onclick: list, text: '← Листа'}),
@@ -136,6 +139,8 @@ async function detail(id) {
     el('div', {class: 'card'}, ...d.lines.map(l => el('div', {class: 'row between', style: 'padding:6px 0;border-bottom:1px solid var(--line)'}, el('div', {}, el('b', {lang: 'de', text: l.description}), el('div', {class: 'small muted', text: `${l.quantity} ${l.unit} × ${formatEUR(l.unit_price)}`})), el('span', {class: 'money', text: formatEUR(totals([l], 'none').net)}))),
       el('div', {class: 'sum', style: 'margin-top:12px'}, el('span', {text: 'Нето'}), el('span', {class: 'money', text: formatEUR(t.net)}), el('span', {text: d.vat.label}), el('span', {class: 'money', text: formatEUR(t.vat)}), el('span', {class: 'total', text: 'Вкупно'}), el('span', {class: 'money total', text: formatEUR(t.gross)}),
         d.kind === 'invoice' ? [el('span', {text: 'Платено'}), el('span', {class: 'money', text: formatEUR(t.paid)}), el('span', {text: 'Отворено'}), el('span', {class: 'money', text: formatEUR(t.open)})] : null)),
+    (d.reminders || []).length ? el('div', {class: 'card stack', id: 'reminders'}, el('h3', {text: 'Опомени'}), ...d.reminders.map(r => el('div', {class: 'row between'}, el('span', {text: `${r.level}. ${['Zahlungserinnerung', '1. Mahnung', 'Letzte Mahnung'][r.level - 1]} · ${de(r.date)} · нов рок ${de(r.new_due)}`}),
+      el('button', {class: 'btn ghost', style: 'min-height:32px;padding:2px 10px', onclick: async () => letter(await api(`billing/${id}/reminders/${r.level}`)), text: 'Текст'})))) : null,
     d.kind === 'invoice' ? el('div', {class: 'card'}, el('h3', {text: 'Плаќања' + (d.due_date ? ' · рок ' + de(d.due_date) : '')}), d.payments.length ? null : el('p', {class: 'muted small', text: 'Сè уште нема плаќања.'}),
       ...d.payments.map(p => el('div', {class: 'row between'}, el('span', {text: `${de(p.date)} · ${formatEUR(p.amount)}` + (p.ledger_id ? ' · во книгата ✓' : '')}), el('button', {class: 'btn ghost', onclick: async () => { if (confirm('Да се врати плаќањето (и записот во книгата)?')) { await api(`billing/${id}/payments/${p.id}`, 'DELETE'); detail(id); } }, text: '✕'})))) : null,
     d.order_id ? el('a', {class: 'btn ghost', href: `pv.html?workspace=${workspace}&order=${d.order_id}`, text: '← PV налог'}) : null);
@@ -181,3 +186,15 @@ function printDoc(d) {
 }
 
 start().catch(e => $('view').replaceChildren(el('p', {text: e.message})));
+
+// Shows the German reminder letter: copy, open in mail, print.
+function letter(r) {
+  const text = `${r.letter.subject}\n\n${r.letter.body}`;
+  const dlg = el('dialog', {class: 'card stack', style: 'max-width:640px;width:calc(100% - 24px)'}, el('h2', {text: r.de}), el('p', {class: 'small muted', text: `Нов рок: ${de(r.new_due)}. Шаблон, не правен совет.`}),
+    el('textarea', {lang: 'de', style: 'min-height:300px', readonly: true}, text),
+    el('div', {class: 'row'}, el('button', {class: 'btn', onclick: async () => { try { await navigator.clipboard.writeText(text); toast('Копирано'); } catch { toast('Означи и копирај рачно'); } }, text: 'Копирај'}),
+      el('a', {class: 'btn ghost', href: `mailto:?subject=${encodeURIComponent(r.letter.subject)}&body=${encodeURIComponent(r.letter.body)}`, text: 'Во пошта'}),
+      el('button', {class: 'btn ghost', onclick: () => { const w = window.open('', '_blank'); if (!w) return toast('Дозволи скокачки прозорци'); w.document.title = r.letter.subject; const pre = w.document.createElement('pre'); pre.style.cssText = 'font:12pt/1.5 Arial,sans-serif;white-space:pre-wrap;margin:25mm 20mm'; pre.textContent = r.letter.body; w.document.body.append(pre); w.print(); }, text: '🖨 Печати'}),
+      el('button', {class: 'btn ghost', onclick: () => { dlg.close(); dlg.remove(); if (r.doc) detail(r.doc.id); }, text: 'Затвори'})));
+  document.body.append(dlg); dlg.showModal();
+}

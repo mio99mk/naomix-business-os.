@@ -174,3 +174,11 @@ The owner renamed the repository to `mio99mk/naomix-business-os`. naomix.pro now
 - `lib/crm.mjs` (activity validation, follow-ups, funnel, template fill and missing placeholders), `content/crm-templates.json` (6 templates × DE/SK/EN/SR: quote follow-up, installation date, payment reminder, overdue notice, thanks after Abnahme, capacity offer to PV companies).
 - Migration 013 `crm_activities`; `server/crm.mjs` (`GET/POST /workspaces/:ws/crm`, `PATCH/DELETE /crm/:id`, owner only); open follow-ups feed the KPI alerts. Page `crm.html` (activities with filter and quick follow-up dates, follow-up list, conversion, templates with copy, mail and WhatsApp).
 - Evidence: `tests/crm.test.mjs`, `tests/integration/crm.mjs`, Playwright 390/1440.
+
+## Iteration 2026-12-05 (q): Plantafel, Gantt, payment reminders, accessibility, docs (V0.21)
+- Plantafel (`web/plantafel.html`, `server/plan.mjs`, `lib/plan.mjs`, migration 014): crews × days, tap or drag to assign, notes, copy week with INSERT IGNORE (never overwrites), crew colours and active flag, utilisation, Gantt with today line. Order ids are checked by the server against the workspace.
+- Payment reminders (`lib/dunning.mjs`, migration 015, `server/billing.mjs`): three levels (7, 7, 5 days), German letter with copy, mailto and print. Fees and interest are not added automatically; the owner decides. KPI alerts use the latest new due date.
+- Accessibility: axe-core WCAG 2 A/AA on 11 pages at 390×844 and 1440×900, no violations after fixes (segment roles, Gantt labels, progress bar labels).
+- Docs: `CHANGELOG.md`, `AGENTS.md`, `docs/API-ROUTES.md`.
+- Evidence: `npm test` 57/57, integration 12 suites passed on an empty MariaDB, build 57 assets.
+- Still open: XRechnung (needs KoSIT validator and accountant), compliance sources SK/DE/EU, offline capture, separate fitter accounts, Lighthouse and real iPhone test, formal security scan, session list, marketing module.

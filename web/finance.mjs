@@ -22,7 +22,7 @@ async function show() {
     el('p', {class: 'small muted', text: 'Помош за планирање. Не е даночен ни финансиски совет.'})].filter(Boolean));
 }
 const head = () => el('div', {}, el('p', {class: 'eyebrow', text: 'Модул 06'}), el('h1', {text: 'Финансии'}),
-  el('div', {class: 'segment', role: 'tablist', style: 'flex-wrap:wrap'}, ...tabs.map(([k, t]) => el('button', {type: 'button', 'aria-pressed': String(k === tab), onclick: () => { tab = k; show(); }, text: t}))));
+  el('div', {class: 'segment', style: 'flex-wrap:wrap'}, ...tabs.map(([k, t]) => el('button', {type: 'button', 'aria-pressed': String(k === tab), onclick: () => { tab = k; show(); }, text: t}))));
 const empty = {budget: 'Нема буџети. Пример: „Гориво“, 400 € месечно, клучни зборови: aral, shell, tankstelle. Трошоците од книгата со тие зборови во описот се бројат автоматски.', debt: 'Нема долгови. Внеси износ, камата и месечна рата за да видиш кога ќе се исплати.', reserve: 'Нема резерви. Пример: резерва за данок или за зима без работа.', contract: 'Нема договори. Внеси осигурувања, телефони, лизинг: крај, отказен рок и автоматско продолжување.', breakeven: 'Пресметај колку kWp месечно треба за да се покријат фиксните трошоци.', scenario: 'Спореди песимистичко, основно и оптимистичко сценарио за месецот.'};
 
 function budgetSummary() {

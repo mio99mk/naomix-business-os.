@@ -62,5 +62,19 @@ try {
   assert.equal(K.weeks.length, 8);
   assert.deepEqual(K.alerts.map(a => [a.kind, a.level]), [['invoice', 'overdue'], ['pv', 'soon'], ['risk', 'later'], ['partner', 'later']]);
   assert.equal(K.ordersByStatus.find(s => s.status === 'planned').count, 1);
-  console.log('Passed insights integration: strategy (validation, risk level, decision ranking, plans progress, versions, access), KPI (tiles, weekly hours, monthly invoicing, receivables, alerts from invoices, orders, risks and partner proofs).');
+  // Payment reminder on the overdue invoice: new due date, German letter, three levels at most, shown in the alerts
+  const bill = (path, method = 'GET', data) => fetch(base + '/api/v1/workspaces/' + ws + '/billing/' + path, {method, headers: {Origin: origin, 'Content-Type': 'application/json', Cookie: cookie}, body: data && JSON.stringify(data)}).then(async r => ({status: r.status, json: await r.json()}));
+  const rem = await bill(inv1 + '/reminders', 'POST', {});
+  assert.equal(rem.status, 201);
+  assert.equal(rem.json.level, 1);
+  assert.match(rem.json.letter.body, /R-2026-001 vom 10\.11\.2026 über 800,00 €/);
+  assert.equal((await bill(inv1 + '/reminders', 'POST', {})).status, 409, 'not again before the new due date');
+  assert.equal((await bill(inv2 + '/reminders', 'POST', {})).status, 409, 'paid invoice');
+  assert.equal((await bill(inv1 + '/reminders/1')).json.de, 'Zahlungserinnerung');
+  assert.equal((await bill(inv1)).json.reminders.length, 1);
+  const K2 = (await api(ws + '/kpi?date=' + rem.json.date)).json;
+  const ia = K2.alerts.find(a => a.kind === 'invoice');
+  assert.equal(ia.date, rem.json.new_due);
+  assert.match(ia.text, /опомена 1/);
+  console.log('Passed insights integration: strategy (validation, risk level, decision ranking, plans progress, versions, access), KPI (tiles, weekly hours, monthly invoicing, receivables, alerts from invoices, orders, risks and partner proofs), payment reminders (level, letter, new due date in the alerts).');
 } finally { app.close(); await pool.end(); }
