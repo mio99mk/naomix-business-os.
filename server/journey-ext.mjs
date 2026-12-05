@@ -112,7 +112,7 @@ export async function company(input, q0) {
     try { const r = await extDeps.fetch(url, {headers: {accept: 'application/json'}, signal: AbortSignal.timeout(ms)}); return r.status === 200 ? await r.json() : null; } catch { return null; }
   };
   const out = [];
-  const vat = /^([A-Z]{2})\s*([0-9A-Z]{6,14})$/.exec(q.replaceAll(' ', '').toUpperCase());
+  const vat = /^([A-Z]{2})\s*((?=[0-9A-Z]*\d)[0-9A-Z]{6,14})$/.exec(q.replaceAll(' ', '').toUpperCase());
   const dash = v => { const s = String(v ?? '').replace(/\s+/g, ' ').trim(); return s === '---' ? '' : s; };
   if (vat) {
     const cc = vat[1] === 'GR' ? 'EL' : vat[1];

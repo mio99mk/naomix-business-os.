@@ -183,6 +183,8 @@ try {
   assert.deepEqual([rpo.n, rpo.ico, rpo.addr, rpo.active], ['Firma s.r.o.', '12345678', 'Hlavná 5, 01001 Žilina', true]);
   assert.match(fetched.at(-1), /identifier=12345678/);
   assert.equal((await fk('company', {q: 'ab'})).status, 400);
+  await fk('company', {q: 'Slovnaft'});
+  assert.match(fetched.at(-1), /rpo\/v1\/search\?fullName=Slovnaft/, 'a name that looks like a VAT number goes to the register');
   // Logout through Journey's own button ends the NAOMIX PRO session
   assert.equal((await fetch(base + '/login/api.php?a=logout', {method: 'POST', headers: {Origin: origin, 'X-NX': '1', Cookie: cookie, 'Content-Type': 'application/json'}, body: '{}'})).status, 200);
   assert.equal((await fk('all')).status, 401);
