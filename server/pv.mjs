@@ -17,8 +17,8 @@ const isoDate = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && n
 const optText = (v, max) => v == null || v === '' || (typeof v === 'string' && v.length <= max && !v.includes('\0'));
 const nul = v => (v === '' || v == null ? null : typeof v === 'string' ? v.trim() : v);
 const decimal = v => v == null || v === '' || (typeof v === 'string' || typeof v === 'number') && /^\d{1,9}(\.\d{1,2})?$/.test(String(v));
-const columns = "id,number,title,client,contact,address,CAST(kwp AS CHAR) AS kwp,modules,inverter,roof,model,status,DATE_FORMAT(start_date,'%Y-%m-%d') AS start_date,DATE_FORMAT(end_date,'%Y-%m-%d') AS end_date,CAST(price AS CHAR) AS price,notes,version,created_at";
-const fields = ['title', 'client', 'contact', 'address', 'kwp', 'modules', 'inverter', 'roof', 'model', 'start_date', 'end_date', 'price', 'notes'];
+const columns = "id,number,title,client,contact,address,CAST(kwp AS CHAR) AS kwp,modules,inverter,roof,model,status,DATE_FORMAT(start_date,'%Y-%m-%d') AS start_date,DATE_FORMAT(end_date,'%Y-%m-%d') AS end_date,CAST(price AS CHAR) AS price,notes,partner_id,needs_ac,needs_language,version,created_at";
+const fields = ['title', 'client', 'contact', 'address', 'kwp', 'modules', 'inverter', 'roof', 'model', 'start_date', 'end_date', 'price', 'notes', 'needs_ac', 'needs_language'];
 
 function validOrder(o) {
   return typeof o?.title === 'string' && o.title.trim() && o.title.length <= 200
@@ -26,9 +26,10 @@ function validOrder(o) {
     && ['', null, undefined, 'tile', 'flat', 'metal', 'other'].includes(o.roof) && ['brokerage', 'subcontract', 'direct', undefined].includes(o.model)
     && decimal(o.kwp) && decimal(o.price) && (o.modules == null || o.modules === '' || (Number.isInteger(Number(o.modules)) && Number(o.modules) > 0 && Number(o.modules) < 100000))
     && (o.start_date == null || o.start_date === '' || isoDate(o.start_date)) && (o.end_date == null || o.end_date === '' || isoDate(o.end_date))
-    && !(o.start_date && o.end_date && o.start_date > o.end_date);
+    && !(o.start_date && o.end_date && o.start_date > o.end_date)
+    && [undefined, null, '', 'de', 'en', 'sk'].includes(o.needs_language);
 }
-const values = o => fields.map(f => f === 'modules' ? (o.modules === '' || o.modules == null ? null : Number(o.modules)) : f === 'model' ? (o.model || 'subcontract') : nul(o[f]));
+const values = o => fields.map(f => f === 'needs_ac' ? (o.needs_ac === true || o.needs_ac === 'on' || o.needs_ac === 1 ? 1 : 0) : f === 'modules' ? (o.modules === '' || o.modules == null ? null : Number(o.modules)) : f === 'model' ? (o.model || 'subcontract') : nul(o[f]));
 
 async function photoCounts(pool, workspace, id) {
   const rows = (await pool.query('SELECT step, COUNT(*) AS n FROM pv_photos WHERE workspace_id=? AND order_id=? GROUP BY step', [workspace, id])).rows;
@@ -76,7 +77,8 @@ export async function pv({path, method, req, res, userId, pool, body, send}) {
     const photos = (await pool.query('SELECT id,step,file_name,bytes,created_at FROM pv_photos WHERE workspace_id=? AND order_id=? ORDER BY created_at', [workspace, id])).rows;
     const time = (await pool.query("SELECT id,DATE_FORMAT(date,'%Y-%m-%d') AS date,kind,minutes,people,note FROM pv_time WHERE workspace_id=? AND order_id=? ORDER BY date,id", [workspace, id])).rows;
     const acceptance = (await pool.query('SELECT signer,place,defects,signature,signed_at FROM pv_acceptance WHERE workspace_id=? AND order_id=?', [workspace, id])).rows[0] || null;
-    return reply(200, {...order, photoList: photos, time, totals: timeTotals(time), acceptance, checklist});
+    const partnerName = order.partner_id ? (await pool.query('SELECT name FROM partners WHERE workspace_id=? AND id=?', [workspace, order.partner_id])).rows[0]?.name || null : null;
+    return reply(200, {...order, partnerName, photoList: photos, time, totals: timeTotals(time), acceptance, checklist});
   }
   if (!sub && method === 'PUT') {
     const input = await body();

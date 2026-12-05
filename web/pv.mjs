@@ -75,6 +75,8 @@ function orderForm(o) {
       field('Модел', select('model', [['subcontract', 'Подизведувач (Werkvertrag)'], ['brokerage', 'Посредување (провизија)'], ['direct', 'Директно изведување']]))),
     el('div', {class: 'grid'}, field('Почеток', input('start_date', {type: 'date'})), field('Крај', input('end_date', {type: 'date'}))),
     field('Цена (EUR, нето)', input('price', {inputmode: 'decimal', pattern: '\\d+(\\.\\d{1,2})?'})),
+    el('label', {class: 'row', style: 'display:flex'}, el('input', {type: 'checkbox', name: 'needs_ac', checked: !!o?.needs_ac, style: 'width:auto'}), 'Вклучува AC работи (бара Elektrofachkraft кај партнерот)'),
+    field('Потребен јазик кај партнерот', select('needs_language', [['', '—'], ['de', 'Германски'], ['en', 'Англиски'], ['sk', 'Словачки']])),
     field('Белешки', el('textarea', {name: 'notes', style: 'min-height:80px', text: o?.notes || ''})),
     el('button', {class: 'btn', text: 'Зачувај'}),
     o ? el('button', {class: 'btn ghost', type: 'button', onclick: async () => { if (confirm('Да се избрише налогот со фотографиите?')) { await api(pvPath(o.id), 'DELETE'); close(); list(); } }, text: 'Избриши налог'}) : null);
@@ -82,6 +84,7 @@ function orderForm(o) {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(form));
     try {
+      v.needs_ac = !!v.needs_ac;
       if (o) { await api(pvPath(o.id), 'PUT', {...v, version: o.version}); close(); detail(o.id); }
       else { const c = await api(pvPath(), 'POST', v); close(); detail(c.id); }
     } catch (err) { toast(err.message === 'Invalid order' ? 'Провери ги полињата (kWp и цена со најмногу 2 децимали, крај по почеток).' : err.message); }
@@ -203,6 +206,7 @@ function info(body, o) {
   const model = {subcontract: 'Подизведувач (Werkvertrag)', brokerage: 'Посредување (провизија)', direct: 'Директно изведување'}[o.model];
   body.append(el('div', {class: 'card stack'}, el('dl', {class: 'kv'}, ...[['Налогодавач', o.client], ['Контакт', o.contact], ['Адреса', o.address], ['kWp', o.kwp], ['Модули', o.modules], ['Инвертер', o.inverter], ['Модел', model], ['Период', [o.start_date, o.end_date].filter(Boolean).join(' – ')], ['Цена', o.price && o.price + ' EUR']].flatMap(([k, v]) => [el('dt', {text: k}), el('dd', {text: v || '—'})])),
     o.notes ? el('p', {text: o.notes}) : null,
+    el('div', {class: 'row'}, el('b', {text: 'Партнер: '}), el('span', {text: o.partnerName || (o.partner_id ? 'доделен' : 'не е доделен')}), el('a', {class: 'btn ghost', href: `partners.html?workspace=${workspace}&order=${o.id}`, text: o.partner_id ? 'Промени партнер' : '🤝 Најди партнер'})),
     el('div', {class: 'row'}, el('a', {class: 'btn ghost', href: `billing.html?workspace=${workspace}&from_order=${o.id}&kind=quote`, text: '📄 Понуда од налогот'}), el('a', {class: 'btn ghost', href: `billing.html?workspace=${workspace}&from_order=${o.id}&kind=invoice`, text: '🧾 Фактура од налогот'})),
     o.address ? el('a', {class: 'btn ghost', href: 'https://www.openstreetmap.org/search?query=' + encodeURIComponent(o.address), target: '_blank', rel: 'noopener', text: '🗺 Мапа (OpenStreetMap)'}) : null,
     el('button', {class: 'btn', onclick: () => orderForm(o), text: 'Уреди'})));

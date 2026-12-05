@@ -217,7 +217,7 @@ function render(){
     const link=el('a','Отвори академија →');link.href='academy.html';view.append(link,records('План за учење',['lesson']));
   }else if(area==='Business'){
     const links=el('div',undefined,'row');
-    for(const [text,href] of [['PV налози','pv.html?workspace='+encodeURIComponent($('scope').value)],['Понуди и фактури','billing.html?workspace='+encodeURIComponent($('scope').value)],['Планирање','planning.html?workspace='+encodeURIComponent($('scope').value)],['Приватни документи','documents.html'],['Процена на понуда','qualification.html']]){
+    for(const [text,href] of [['PV налози','pv.html?workspace='+encodeURIComponent($('scope').value)],['Понуди и фактури','billing.html?workspace='+encodeURIComponent($('scope').value)],['Партнери','partners.html?workspace='+encodeURIComponent($('scope').value)],['Планирање','planning.html?workspace='+encodeURIComponent($('scope').value)],['Приватни документи','documents.html'],['Процена на понуда','qualification.html']]){
       const a=el('a',text+' →');a.href=href;links.append(a);
     }
     view.append(links,records('Работа по статус',businessKinds,true));
