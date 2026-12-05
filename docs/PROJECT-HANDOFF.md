@@ -91,3 +91,19 @@ The owner renamed the repository to `mio99mk/naomix-business-os`. naomix.pro now
   - scoring 0–100 for eligible partners only; 30-day expiry warnings;
   - PV orders gained partner_id, needs_ac and needs_language.
 - Evidence: npm test 35/35; five integration suites passed on MariaDB 10.11; a Chrome 390×844 flow created two partners (one blocked: unverified safety training, Freistellung expiring before the job, no German) with a document upload, a PV order requiring German, matching (75/100 versus blocked) and assignment, with no console errors.
+
+## Iteration 2026-12-05 (f): progress map, Lernen courses, Journey inspector (V0.10)
+- **Single source for progress:** `content/status.json` (one item per requirement, with status done/ok/partial/blocked/todo/warn and automatic percentages).
+  - `npm run status` regenerates docs/STATUS-CHECKLIST.md.
+  - The page `/status.html` (behind login, `/api/v1/status`) shows the same map.
+  - The checklist now includes a full inventory of the naomix.eu private side: Journey screens, Lernen, the Fokus API, the Montage app and login, each mapped to its NAOMIX PRO target.
+- **Lernen courses** (Тренинг → Курсеви):
+  - `tools/import-lernen.mjs` copies 9 courses (100 lessons, 10,384 exercises) to `content/german/courses/`;
+  - the lesson view shows notes, texts, vocabulary and „Зборови 10×“;
+  - practice covers all six kinds; mc/tf/gap/ord are graded server-side;
+  - an item counts as learned after two correct answers in a row (migration 006, `lesson_progress`).
+- **Journey inspector:**
+  - `/api/v1/import/journey/inspect` opens ~/naomix-lernen-data/fokus.sqlite and lernen.sqlite read-only with node:sqlite;
+  - it returns only table, row and field counts (unit test asserts no values leak);
+  - it is the basis for the actual import.
+- Evidence: unit tests pass, integration suites pass on MariaDB 10.11, and a Chrome 390×844 course flow exercised all six kinds with no console errors.

@@ -21,9 +21,10 @@ const icons = {
   grammar: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3Z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
   memory: '<path d="M12 3a7 7 0 0 0-4 12.7V19h8v-3.3A7 7 0 0 0 12 3Z"/><path d="M9 22h6"/>',
   habits: '<circle cx="12" cy="12" r="8"/><path d="m8.5 12.5 2.3 2.3 4.7-5.3"/>',
-  books: '<path d="M4 19V5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2Z"/><path d="M8 7h6"/>'
+  books: '<path d="M4 19V5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2Z"/><path d="M8 7h6"/>',
+  courses: '<path d="M3 7l9-4 9 4-9 4Z"/><path d="M7 9v5c0 1.5 2.2 3 5 3s5-1.5 5-3V9"/>'
 };
-const tabs = [['today', 'Денес'], ['german', 'Германски'], ['grammar', 'Граматика'], ['memory', 'Меморија'], ['habits', 'Навики'], ['books', 'Книги']];
+const tabs = [['today', 'Денес'], ['courses', 'Курсеви'], ['german', 'Зборови'], ['grammar', 'Граматика'], ['memory', 'Меморија'], ['habits', 'Навики'], ['books', 'Книги']];
 let tab = new URLSearchParams(location.search).get('tab') || sessionStorage.getItem('train.tab') || 'today';
 
 function toast(message) {
@@ -93,7 +94,7 @@ function statCard(title, big, sub, cta, action) {
 }
 
 // ---------------------------------------------------------------- Германски 10×
-const filters = {level: '', type: '', status: 'learning', q: ''};
+const filters = {level: '', type: '', status: 'learning', q: '', ids: '', idsLabel: ''};
 const typeNames = {noun: 'Именки', verb: 'Глаголи', adj: 'Придавки', phrase: 'Изрази'};
 const statusNames = {learning: 'Во учење', new: 'Нови', due: 'Повторување', mastered: 'Научени'};
 async function viewGerman(view) {
@@ -105,11 +106,12 @@ async function viewGerman(view) {
   search.addEventListener('change', () => { filters.q = search.value; go('german'); });
   const tools = el('div', {class: 'row'}, el('button', {class: 'btn ghost', onclick: () => customWordForm(), text: '+ Мој збор'}),
     el('label', {class: 'row', style: 'display:flex'}, 'Повторувања', (() => { const s = el('select', {style: 'width:auto', onchange: async e => { await api('settings', 'PUT', {drill_target: Number(e.target.value)}); go('german'); }}); for (const n of [3, 5, 10, 15, 20]) s.append(el('option', {value: n, selected: n === settings.drill_target, text: n + '×'})); return s; })()));
-  const params = new URLSearchParams({limit: 60, status: filters.status, ...(filters.level && {level: filters.level}), ...(filters.type && {type: filters.type}), ...(filters.q && {q: filters.q})});
+  const params = new URLSearchParams({limit: 60, status: filters.status, ...(filters.level && {level: filters.level}), ...(filters.type && {type: filters.type}), ...(filters.q && {q: filters.q}), ...(filters.ids && {ids: filters.ids})});
   let list = await api('vocab?' + params);
   if (filters.status === 'learning' && !list.total) { params.set('status', 'new'); list = await api('vocab?' + params); }
   const area = el('div');
-  view.replaceChildren(head, chipRow('status', Object.entries(statusNames)), chipRow('level', [['A1', 'A1'], ['A2', 'A2'], ['B1', 'B1'], ['B2', 'B2'], ['Мои', 'Мои зборови']]), chipRow('type', Object.entries(typeNames)), search, tools, area);
+  const lessonChip = filters.ids ? el('div', {class: 'row'}, el('span', {class: 'pill', text: 'Лекција: ' + filters.idsLabel}), el('button', {class: 'btn ghost', onclick: () => { filters.ids = ''; filters.idsLabel = ''; go('german'); }, text: 'Сите зборови'})) : null;
+  view.replaceChildren(head, lessonChip, chipRow('status', Object.entries(statusNames)), chipRow('level', [['A1', 'A1'], ['A2', 'A2'], ['B1', 'B1'], ['B2', 'B2'], ['Мои', 'Мои зборови']]), chipRow('type', Object.entries(typeNames)), search, tools, area);
   if (!list.items.length) { area.append(el('p', {class: 'empty', text: 'Нема зборови за овој филтер.'})); return; }
   drill(area, list.items, settings.drill_target);
 }
@@ -435,8 +437,128 @@ async function highlightsSheet(b) {
       el('button', {class: 'btn ghost', onclick: async () => { await api(`books/${b.id}/highlights/${h.id}`, 'DELETE'); highlightsSheet(b); }, text: 'Избриши'})))));
 }
 
-const views = {today: viewToday, german: viewGerman, grammar: viewGrammar, memory: viewMemory, habits: viewHabits, books: viewBooks};
+const views = {today: viewToday, courses: viewCourses, german: viewGerman, grammar: viewGrammar, memory: viewMemory, habits: viewHabits, books: viewBooks};
 $('date').textContent = new Date().toLocaleDateString('mk', {day: 'numeric', month: 'short'});
 if (!views[tab]) tab = 'today';
 renderTabs(); go(tab);
 if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+// ---------------------------------------------------------------- Курсеви (Lernen)
+const kindNames = {mc: 'Избери', tf: 'Точно или неточно', gap: 'Напиши', ord: 'Состави реченица', match: 'Поврзи', sort: 'Подреди по член'};
+const shuffle = a => { const x = [...a]; for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
+let courseOpen = null;
+async function viewCourses(view) {
+  const courses = await api('courses');
+  if (courseOpen) {
+    const c = courses.find(x => x.id === courseOpen);
+    view.replaceChildren(el('button', {class: 'btn ghost', onclick: () => { courseOpen = null; go('courses'); }, text: '← Курсеви'}), el('p', {class: 'eyebrow', style: 'margin-top:14px', text: c.title}), el('h1', {text: c.short}),
+      ...c.lessons.map(l => el('div', {class: 'card order', role: 'button', tabindex: 0, onclick: () => openLesson(view, c.id, l.id), onkeydown: e => e.key === 'Enter' && openLesson(view, c.id, l.id)},
+        el('div', {class: 'row between'}, el('b', {text: l.title}), el('span', {class: 'small muted', text: l.level})), l.sub ? el('span', {class: 'small muted', lang: 'de', text: l.sub}) : null,
+        bar(l.learned, l.items), el('span', {class: 'small muted', text: `${l.learned}/${l.items} вежби научени · ${l.vocab} зборови`}))));
+    return;
+  }
+  const total = courses.reduce((a, c) => a + c.lessons.reduce((b, l) => b + l.items, 0), 0), learned = courses.reduce((a, c) => a + c.lessons.reduce((b, l) => b + l.learned, 0), 0);
+  view.replaceChildren(el('p', {class: 'eyebrow', text: 'NAOMIX Lernen · пренесено'}), el('h1', {text: 'Курсеви'}),
+    el('div', {class: 'card'}, el('div', {class: 'row between'}, el('b', {text: `${learned}/${total} вежби научени`}), el('span', {class: 'small muted', text: 'научено = 2 пати точно по ред'})), bar(learned, total)),
+    el('div', {class: 'grid'}, ...courses.map(c => {
+      const t = c.lessons.reduce((a, l) => a + l.items, 0), d = c.lessons.reduce((a, l) => a + l.learned, 0);
+      return el('div', {class: 'card order', role: 'button', tabindex: 0, onclick: () => { courseOpen = c.id; go('courses'); }, onkeydown: e => e.key === 'Enter' && (courseOpen = c.id, go('courses'))},
+        el('span', {class: 'eyebrow', text: c.lessons.length + ' лекции'}), el('h3', {text: c.short}), el('span', {class: 'small muted', text: c.title}), bar(d, t), el('span', {class: 'small muted', text: `${d}/${t} научени`}));
+    })));
+}
+async function openLesson(view, courseId, lessonId) {
+  const L = await api(`courses/${courseId}/${lessonId}`);
+  const open = L.items.filter(i => !L.progress[i.id]?.learned);
+  view.replaceChildren(el('button', {class: 'btn ghost', onclick: () => go('courses'), text: '← ' + L.course.short}),
+    el('p', {class: 'eyebrow', style: 'margin-top:14px', text: [L.level, L.date].filter(Boolean).join(' · ')}), el('h1', {text: L.title}), L.sub ? el('p', {class: 'muted', lang: 'de', text: L.sub}) : null,
+    el('div', {class: 'row'}, open.length ? el('button', {class: 'btn', onclick: () => practice(view, L), text: `Вежби (${open.length} неучени)`}) : el('span', {class: 'streak', text: 'Сите вежби се научени ✓'}),
+      L.vocabIds.length ? el('button', {class: 'btn ghost', onclick: () => { filters.ids = L.vocabIds.join(','); filters.idsLabel = L.title; filters.status = 'new'; filters.level = ''; filters.type = ''; go('german'); }, text: `Зборови 10× (${L.vocabIds.length})`}) : null),
+    bar(L.items.length - open.length, L.items.length),
+    ...L.notes.map(([h, rows]) => el('details', {class: 'card grammar', open: true}, el('summary', {text: h}), el('ul', {style: 'margin:10px 0 0;padding-left:18px;display:grid;gap:4px'}, ...rows.map(r => el('li', {text: r}))))),
+    ...Object.entries(L.texts || {}).map(([k, t]) => el('div', {class: 'card'}, el('p', {class: 'eyebrow', text: 'Текст · ' + k}), el('p', {lang: 'de', style: 'line-height:1.7', text: t}))),
+    L.vocab.length ? el('details', {class: 'card'}, el('summary', {text: `Речник (${L.vocab.length})`}), el('dl', {class: 'verbtable', style: 'margin-top:10px'}, ...L.vocab.flatMap(v => [el('dt', {lang: 'de', style: 'color:var(--ink)', text: v.de}), el('dd', {class: 'muted', style: 'font-weight:400', text: v.mk})]))) : null);
+}
+function practice(view, L) {
+  const p = L.progress;
+  const rank = i => !p[i.id] ? 0 : p[i.id].streak === 0 ? 1 : 2;
+  // Freshest first (never seen → wrong → once right), mixing exercise kinds within each group.
+  const open = L.items.filter(i => !p[i.id]?.learned).sort((a, b) => rank(a) - rank(b));
+  const queue = [];
+  for (const r of [0, 1, 2]) {
+    const byKind = {};
+    for (const i of open.filter(i => rank(i) === r)) (byKind[i.k] ||= []).push(i);
+    const lists = Object.values(byKind);
+    while (queue.length < 10 && lists.some(l => l.length)) for (const l of lists) if (l.length && queue.length < 10) queue.push(l.shift());
+    if (queue.length >= 10) break;
+  }
+  let index = 0, right = 0;
+  const next = () => {
+    const it = queue[index];
+    if (!it) {
+      view.replaceChildren(el('div', {class: 'card celebrate stack'}, el('h2', {text: `Рундата заврши: ${right}/${queue.length} точно`}),
+        el('div', {class: 'row'}, el('button', {class: 'btn', onclick: async () => practice(view, await api(`courses/${L.course.id}/${L.id}`)), text: 'Следна рунда'}), el('button', {class: 'btn ghost', onclick: () => openLesson(view, L.course.id, L.id), text: 'Назад кон лекцијата'}))));
+      return;
+    }
+    const out = el('div', {'aria-live': 'polite'});
+    const card = el('div', {class: 'card stack'}, el('div', {class: 'row between'}, el('span', {class: 'eyebrow', text: `${kindNames[it.k]} · ${index + 1}/${queue.length}`}), el('button', {class: 'btn ghost', style: 'min-height:34px;padding:4px 10px', onclick: () => { index++; next(); }, text: 'Прескокни'})),
+      it.t && L.texts?.[it.t] ? el('p', {class: 'small', lang: 'de', style: 'line-height:1.6;border-left:3px solid var(--line);padding-left:10px', text: L.texts[it.t]}) : null,
+      el('h2', {lang: /^Што|^На германски|^Поврзи|^Повлечи|^Избери/.test(it.q) ? 'mk' : 'de', text: it.k === 'ord' ? (it.mk || 'Состави ја реченицата') : it.k === 'sort' ? 'Избери го членот за секој збор: ' + it.o.join(', ') : it.q}));
+    const send = async (answer, ok) => {
+      const r = await api(`courses/${L.course.id}/${L.id}/answer`, 'POST', answer != null ? {item: it.id, answer} : {item: it.id, ok});
+      if (r.ok) { right++; haptic(); }
+      p[it.id] = r.progress;
+      out.replaceChildren(el('div', {class: 'feedback ' + (r.ok ? 'ok' : 'bad')}, r.ok ? (r.progress.learned ? 'Точно ✓ · научено' : 'Точно ✓') : 'Не е точно.', r.expected ? el('div', {lang: 'de', text: 'Точно: ' + r.expected}) : null),
+        it.tr ? el('p', {class: 'small muted', text: it.tr}) : null, it.n ? el('p', {class: 'small', text: '💡 ' + it.n}) : null,
+        el('button', {class: 'btn', onclick: () => { index++; next(); }, text: index + 1 < queue.length ? 'Следна →' : 'Заврши'}));
+      for (const b of card.querySelectorAll('.opt')) b.disabled = true;
+    };
+    if (it.k === 'mc' || it.k === 'tf') {
+      const options = it.k === 'tf' ? ['Richtig', 'Falsch'].filter(x => it.o.includes(x)) : shuffle(it.o);
+      card.append(el('div', {class: 'stack', style: 'gap:8px'}, ...options.map(o => el('button', {class: 'btn ghost opt', style: 'justify-content:flex-start;text-align:left', onclick: e => { e.target.style.borderColor = 'var(--ink)'; send(o); }, text: o}))));
+    } else if (it.k === 'gap') {
+      const input = el('input', {autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', lang: 'de', placeholder: 'Напиши на германски'});
+      const form = el('form', {class: 'stack'}, input, el('button', {class: 'btn opt', text: 'Провери'}));
+      form.onsubmit = e => { e.preventDefault(); send(input.value); };
+      card.append(form); setTimeout(() => input.focus(), 50);
+    } else if (it.k === 'ord') {
+      const words = it.a[0].split(' ');
+      const pool = el('div', {class: 'chips', style: 'flex-wrap:wrap'}), built = el('div', {class: 'chips', style: 'flex-wrap:wrap;min-height:44px;border:1px dashed var(--line);border-radius:12px;padding:8px'});
+      const order = [];
+      const draw = () => {
+        built.replaceChildren(...order.map((w, k) => el('button', {class: 'chip', type: 'button', lang: 'de', onclick: () => { order.splice(k, 1); draw(); }, text: words[w]})));
+        pool.replaceChildren(...shuffled.filter(i => !order.includes(i)).map(i => el('button', {class: 'chip', type: 'button', lang: 'de', onclick: () => { order.push(i); draw(); }, text: words[i]})));
+      };
+      const shuffled = shuffle(words.map((_, i) => i));
+      draw();
+      card.append(built, pool, el('button', {class: 'btn opt', onclick: () => send(order.map(i => words[i]).join(' ')), text: 'Провери'}));
+    } else if (it.k === 'match') {
+      const pairs = it.a.map(x => x.split('|'));
+      const right_ = shuffle(pairs.map(x => x[1]));
+      let pick = null, mistakes = 0, done = 0;
+      const left = el('div', {class: 'stack', style: 'gap:6px'}), rightBox = el('div', {class: 'stack', style: 'gap:6px'});
+      pairs.forEach(([de]) => left.append(el('button', {class: 'btn ghost', lang: 'de', onclick: e => { for (const b of left.children) b.style.outline = ''; pick = de; e.target.style.outline = '2px solid var(--lime)'; }, text: de})));
+      right_.forEach(mk => rightBox.append(el('button', {class: 'btn ghost', onclick: e => {
+        if (!pick) return;
+        const ok = pairs.find(x => x[0] === pick)[1] === mk;
+        const lb = [...left.children].find(b => b.textContent === pick);
+        if (ok) { lb.disabled = true; e.target.disabled = true; lb.style.outline = ''; done++; if (done === pairs.length) send(null, mistakes === 0); }
+        else { mistakes++; e.target.style.borderColor = 'var(--red)'; setTimeout(() => (e.target.style.borderColor = ''), 600); }
+        pick = null;
+      }, text: mk})));
+      card.append(el('div', {class: 'grid', style: 'grid-template-columns:1fr 1fr'}, left, rightBox));
+    } else if (it.k === 'sort') {
+      const rows = it.a.map(x => x.split('|')); let mistakes = 0, done = 0;
+      card.append(el('div', {class: 'stack', style: 'gap:8px'}, ...rows.map(([w, cat]) => {
+        const row = el('div', {class: 'row between'}, el('b', {lang: 'de', text: w}));
+        row.append(el('div', {class: 'row'}, ...it.o.map(o => el('button', {class: 'chip', type: 'button', onclick: e => {
+          if (o === cat) { for (const b of e.target.parentNode.children) b.disabled = true; e.target.setAttribute('aria-pressed', 'true'); done++; if (done === rows.length) send(null, mistakes === 0); }
+          else { mistakes++; e.target.style.borderColor = 'var(--red)'; }
+        }, text: o}))));
+        return row;
+      })));
+    }
+    card.append(out);
+    view.replaceChildren(el('button', {class: 'btn ghost', onclick: () => openLesson(view, L.course.id, L.id), text: '← ' + L.title}), bar(index, queue.length), card);
+  };
+  next();
+}

@@ -1,6 +1,6 @@
 {
   "name": "naomix-business-os",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,8 @@
     "start": "node server/app.mjs",
     "bootstrap": "node server/bootstrap.mjs",
     "test:integration": "node tests/integration/workspace.mjs && node tests/integration/training.mjs && node tests/integration/pv.mjs && node tests/integration/billing.mjs && node tests/integration/partners.mjs",
-    "migrate": "node server/bootstrap.mjs"
+    "migrate": "node server/bootstrap.mjs",
+    "status": "node tools/status-md.mjs"
   },
   "engines": {
     "node": ">=22"
