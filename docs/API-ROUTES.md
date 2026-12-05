@@ -1,4 +1,4 @@
-# API routes (V0.22)
+# API routes (V0.23)
 
 All routes are under `/api/v1`, need a session cookie and the CSRF header on writes, and check workspace membership on the server. `:ws` is the workspace id. The formal description in `api/openapi.json` still covers only the first STEP 01 routes; this list is the current reference.
 
@@ -28,6 +28,7 @@ All routes are under `/api/v1`, need a session cookie and the CSRF header on wri
 | Billing | `POST .../billing/:id/payments`, `DELETE .../payments/:n` | Payments |
 | Billing | `POST .../billing/:id/reminders`, `GET .../reminders/:level` | Payment reminder (3 levels) and German letter |
 | Partners | `GET/POST .../partners`, `GET .../match`, `PUT .../assign`, `PUT/DELETE .../partners/:id`, proofs | Subcontractors and proofs |
+| Compliance | `GET /workspaces/:ws/compliance`, `PUT .../compliance/:itemId` | Obligations, state, sites, wages, timeline |
 | KPI | `GET /workspaces/:ws/kpi` | Command centre tiles, charts, alerts |
 | Strategy | `GET/POST .../strategy`, `PUT/DELETE .../strategy/:id` | Goals, risks, decisions, plans |
 | Finance | `GET /fx`, `GET/POST .../finance`, `PUT/DELETE .../finance/:id` | ECB rates, budgets, debts, reserve, contracts, scenarios |

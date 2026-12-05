@@ -188,3 +188,9 @@ The owner renamed the repository to `mio99mk/naomix-business-os`. naomix.pro now
 - Backups (`server/backup.mjs`): gzipped JSON of all tables except `sessions` and `schema_migrations` in `~/naomix-pro-data/backups` (mode 600), daily after 03:00 UTC, 14 kept; owner-only list, create, verify, download. `restore()` refuses a non-empty target and is used only by tests/tools, never on the live database.
 - Evidence: unit 58/58, integration 14 suites on an empty MariaDB (backup: 53 tables restored identical), axe WCAG A/AA clean on the Security dialog at 390 and 1440 px, Lighthouse local: performance 100, accessibility 100, best practices 96, SEO 54 (noindex on purpose).
 - Open: Lighthouse on production, real iPhone test, formal security scan.
+
+## Iteration 2026-12-05 (s): compliance module 07 (V0.23)
+- Sources: research report of 05.12.2026 (BMF letters 2024–2026, UStG, EStG, MiLoG/AEntG, Zoll, HwO, NAV, MaStRV, DBA DE–SK, Sociálna poisťovňa, Finančná správa, EU 2018/957 and 2025/516). Stored in `content/compliance.json` with source date and check date; certainty certain / depends / adviser.
+- `lib/compliance.mjs` (state, renewal reminder, summary, 12-month site counter, wage by date), migration 017 `compliance_status`, `server/compliance.mjs`, `web/compliance.html`. KPI alerts get renewal dates (DE-10 Freistellung 120 days, SK-01 A1 60, DE-17 Anzeige 30) and a warning at 10 months for active PV orders.
+- Evidence: unit 64/64, integration 15 suites, axe WCAG A/AA clean on all four tabs at 390 and 1440 px.
+- Open: items marked adviser need Steuerberater / daňový poradca; Elektrohandwerk wage figures are from Innung/HwK, confirm on zoll.de; third BMF letter (15.10.2026) only partly read.

@@ -12,6 +12,7 @@ import {finance} from './finance.mjs';
 import {crm} from './crm.mjs';
 import {plan} from './plan.mjs';
 import {backups} from './backup.mjs';
+import {compliance} from './compliance.mjs';
 import {pvClient} from './pv-client.mjs';
 import {billing} from './billing.mjs';
 import {partners} from './partners.mjs';
@@ -251,6 +252,7 @@ export function createApp({pool, origin, distDir, trustProxy = false, identity =
       if (await finance({path, method, userId, pool, body: () => readJson(req, 65536), send, query: url.searchParams})) return;
       if (await crm({path, method, userId, pool, body: () => readJson(req, 65536), send, query: url.searchParams})) return;
       if (await plan({path, method, userId, pool, body: () => readJson(req, 65536), send, query: url.searchParams})) return;
+      if (await compliance({path, method, userId, pool, body: () => readJson(req, 8192), send, query: url.searchParams})) return;
       if (await backups({path, method, userId, pool, send, res})) return;
       if (await training({path, method, req, res, userId, pool, body: () => readJson(req), send, query: url.searchParams})) return;
       if (await academy({path, method, userId, pool, body: () => readJson(req), send})) return;

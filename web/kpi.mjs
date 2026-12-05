@@ -1,7 +1,7 @@
 // NAOMIX PRO · KPI и рокови: what the numbers say now and everything due in the next three weeks.
 import {$, el, api, toast, workspaceOf, eur, bars} from './common.mjs';
 const statusNames = {planned: 'План', montage: 'Монтажа', dc_done: 'DC', ac_done: 'AC', accepted: 'Готово'};
-const kindIcon = {invoice: '€', pv: '☀', partner: '🪪', record: '📌', risk: '⚠', contract: '📄', crm: '☎'};
+const kindIcon = {invoice: '€', pv: '☀', partner: '🪪', record: '📌', risk: '⚠', contract: '📄', crm: '☎', compliance: '§'};
 let ws;
 // Macedonian date without relying on the device's locale data.
 const mkDate = iso => { const d = new Date(iso + 'T12:00:00Z'); return `${['недела', 'понеделник', 'вторник', 'среда', 'четврток', 'петок', 'сабота'][d.getUTCDay()]}, ${d.getUTCDate()} ${['јануари', 'февруари', 'март', 'април', 'мај', 'јуни', 'јули', 'август', 'септември', 'октомври', 'ноември', 'декември'][d.getUTCMonth()]}`; };

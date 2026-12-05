@@ -1,5 +1,7 @@
 // /api/v1/workspaces/:ws/kpi (charts and alerts for the command centre) and
 // /api/v1/workspaces/:ws/strategy (strategy tools). Owner of the workspace only.
+import {loadCompliance, complianceRecords} from './compliance.mjs';
+import {dueDates} from '../lib/compliance.mjs';
 import {randomUUID} from 'node:crypto';
 import {totals} from '../lib/billing.mjs';
 import {alerts, monthlyInvoicing, weeklyHours, addDays} from '../lib/kpi.mjs';
@@ -33,6 +35,11 @@ export async function insights({path, method, userId, pool, body, send, query}) 
     const contracts = (await pool.query("SELECT title, data FROM finance_items WHERE workspace_id=? AND kind='contract'", [ws])).rows.map(r => ({title: r.title, ...cancelBy(JSON.parse(r.data), t)}));
     const follow = (await pool.query("SELECT party, summary, DATE_FORMAT(follow_up,'%Y-%m-%d') AS follow_up FROM crm_activities WHERE workspace_id=? AND done=0 AND follow_up IS NOT NULL", [ws])).rows;
     const active = orders.filter(o => !['accepted', 'cancelled'].includes(o.status));
+    const C = await loadCompliance();
+    const compliance = [
+      ...dueDates(C.items, await complianceRecords(pool, ws)).map(d => ({date: d.date, text: `Обнови: ${d.title} (важи до ${d.expires.split('-').reverse().join('.')})`})),
+      ...active.filter(o => o.start_date).map(o => ({date: addDays(o.start_date, 304), text: `10 месеци на градилиште: ${o.number} (правило 12 месеци)`, link: 'compliance.html?tab=sites'}))
+    ];
     const weeks = weeklyHours(time, t, 8);
     const open = invoices.filter(i => i.status === 'sent');
     const overdue = open.filter(i => i.due_date && i.due_date < t);
@@ -50,7 +57,7 @@ export async function insights({path, method, userId, pool, body, send, query}) 
       },
       ordersByStatus: ['planned', 'montage', 'dc_done', 'ac_done', 'accepted'].map(s => ({status: s, count: orders.filter(o => o.status === s).length})),
       weeks, months: monthlyInvoicing(invoices, t, 6),
-      alerts: alerts({invoices, orders, evidence, records, risks, contracts, follow, today: t, horizon: 21})
+      alerts: alerts({invoices, orders, evidence, records, risks, contracts, follow, compliance, today: t, horizon: 21})
     });
   }
 
