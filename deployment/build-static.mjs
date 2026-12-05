@@ -7,6 +7,10 @@ const files = [
   'workspace.html', 'workspace.css', 'workspace.mjs',
   'academy.html', 'academy.css', 'academy.mjs', 'academy-content.mjs', 'lib/academy.mjs',
   'qualification.html', 'qualification.mjs', 'lib/qualification.mjs',
+  'sales.html','sales.css','sales.mjs',
+  'settings.html','settings.mjs',
+  'self.html','self.css','self.mjs','finance.html','finance.css','finance.mjs',
+  'operations.html','operations.css','operations.mjs',
   'planning.html', 'planning.css', 'planning.mjs', 'documents.html', 'documents.mjs'
 ];
 

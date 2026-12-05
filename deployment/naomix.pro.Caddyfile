@@ -1,0 +1,19 @@
+naomix.pro {
+    encode zstd gzip
+    header {
+        X-Robots-Tag "noindex, nofollow"
+        X-Content-Type-Options nosniff
+        Referrer-Policy same-origin
+        X-Frame-Options DENY
+    }
+    @backend path /api/v1/* /health
+    handle @backend {
+        reverse_proxy 127.0.0.1:3001
+    }
+    handle {
+        root * /srv/naomix/dist
+        file_server {
+            index workspace.html
+        }
+    }
+}

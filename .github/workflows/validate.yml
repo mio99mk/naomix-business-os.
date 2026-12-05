@@ -41,3 +41,16 @@ jobs:
           trap 'kill $!' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "$TEST_API_URL/health"
           node tests/integration/workspace.mjs
+      - name: Verify invoice reconciliation
+        run: node tests/integration/finance.mjs
+      - name: Restore backup to separate database and compare private data
+        run: |
+          set -eu
+          docker exec "${{ job.services.postgres.id }}" pg_dump --format=custom -U postgres naomix_ci > "$RUNNER_TEMP/naomix.dump"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE naomix_restored'
+          restored="${DATABASE_URL%/*}/naomix_restored"
+          docker exec -i "${{ job.services.postgres.id }}" pg_restore --exit-on-error -U postgres --dbname=naomix_restored < "$RUNNER_TEMP/naomix.dump"
+          query="SELECT (SELECT count(*) FROM users),(SELECT count(*) FROM audit_logs),(SELECT count(*) FROM academy_attempts),(SELECT md5(contents) FROM private_documents WHERE filename='restore-fixture.txt')"
+          original=$(psql "$DATABASE_URL" -Atc "$query")
+          copy=$(psql "$restored" -Atc "$query")
+          test "$original" = "$copy"
