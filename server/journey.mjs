@@ -5,7 +5,7 @@
 import {readFile, stat, mkdir, copyFile, readdir} from 'node:fs/promises';
 import {createReadStream, existsSync} from 'node:fs';
 import {extname, join, normalize, sep} from 'node:path';
-import {legacySiteRoot, journeyDataDir} from './paths.mjs';
+import {journeySiteRoot, journeyDataDir} from './paths.mjs';
 import {replaceItems, filesDir} from './fokus.mjs';
 
 const types = {'.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.pdf': 'application/pdf', '.mp3': 'audio/mpeg', '.ico': 'image/x-icon'};
@@ -16,7 +16,7 @@ const journeyCsp = "default-src 'self'; script-src 'self' 'unsafe-inline'; style
 export function isJourneyAsset(path) { return allowed.some(r => r.test(path)); }
 
 export async function servePage(res) {
-  const file = join(legacySiteRoot(), 'journey', 'index.php');
+  const file = join(journeySiteRoot(), 'journey', 'index.php');
   let html;
   try { html = await readFile(file, 'utf8'); } catch {
     res.statusCode = 503; res.setHeader('Content-Type', 'text/plain; charset=utf-8');
@@ -33,7 +33,7 @@ export async function servePage(res) {
 }
 
 export async function serveAsset(path, res) {
-  const root = legacySiteRoot();
+  const root = journeySiteRoot();
   const file = normalize(join(root, decodeURIComponent(path)));
   if (!file.startsWith(root + sep) || !(extname(file) in types)) return false;
   const info = await stat(file).catch(() => null);
@@ -50,7 +50,7 @@ export async function serveAsset(path, res) {
 // Sara's exercise PDF lives in the private folder of the naomix.eu build.
 export async function servePrivateDoc(url, res) {
   if (url.searchParams.get('f') !== 'sara') return false;
-  const file = join(legacySiteRoot(), 'journey', 'private', 'sara-exercises.pdf');
+  const file = join(journeySiteRoot(), 'journey', 'private', 'sara-exercises.pdf');
   const info = await stat(file).catch(() => null);
   if (!info) return false;
   res.statusCode = 200;

@@ -11,6 +11,7 @@ import {billing} from './billing.mjs';
 import {partners} from './partners.mjs';
 import {importRoutes} from './import-journey.mjs';
 import {calFeed} from './journey-push.mjs';
+import {archiveJourney, retireJourney, latestArchive, RETIRE_PHRASE} from './journey-retire.mjs';
 import {fokus} from './fokus.mjs';
 import {isJourneyAsset, servePage, serveAsset, servePrivateDoc, transferJourney} from './journey.mjs';
 import {summarize} from '../lib/status.mjs';
@@ -195,6 +196,25 @@ export function createApp({pool, origin, distDir, trustProxy = false, identity =
         catch (e) { if (e.code === 'ENOENT' || e.status) return send(409, {error: /No Journey/.test(e.message) ? 'Во Journey нема податоци за пренос.' : 'Не ги најдов Journey податоците (fokus.sqlite) на серверот.'}); throw e; }
         await pool.query("INSERT INTO audit_logs(user_id,action) VALUES(?,'journey.transfer')", [userId]);
         return send(200, {ok: true, counts});
+      }
+      if (path.startsWith('/api/v1/journey/') && ['/api/v1/journey/archive', '/api/v1/journey/retire'].includes(path)) {
+        // Only the owner (OWNER_EMAIL on the server) may copy or move naomix.eu's Journey files.
+        const email = (await pool.query('SELECT email FROM users WHERE id=?', [userId])).rows[0]?.email || '';
+        if (process.env.OWNER_EMAIL && email.toLowerCase() !== process.env.OWNER_EMAIL.toLowerCase()) return send(403, {error: 'Forbidden'});
+        try {
+          if (path === '/api/v1/journey/archive' && method === 'GET') return send(200, {archive: await latestArchive(), phrase: RETIRE_PHRASE});
+          if (method !== 'POST') return send(405, {error: 'Method not allowed'});
+          const input = await readJson(req);
+          if (path === '/api/v1/journey/archive') {
+            if (input?.confirm !== true) return send(422, {error: 'confirm required'});
+            const archive = await archiveJourney();
+            await pool.query("INSERT INTO audit_logs(user_id,action) VALUES(?,'journey.archive')", [userId]);
+            return send(200, {ok: true, archive});
+          }
+          const result = await retireJourney({confirm: input?.confirm, redirect: input?.redirect !== false});
+          await pool.query("INSERT INTO audit_logs(user_id,action) VALUES(?,'journey.retire')", [userId]);
+          return send(200, result);
+        } catch (e) { if (e.journey) return send(e.status, {error: e.message}); throw e; }
       }
       if (await importRoutes({path, method, send})) return;
       if (path === '/api/v1/status' && method === 'GET') return send(200, summarize(JSON.parse(await readFile(new URL('../content/status.json', import.meta.url), 'utf8'))));
