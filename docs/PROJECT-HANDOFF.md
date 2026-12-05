@@ -157,3 +157,9 @@ The owner renamed the repository to `mio99mk/naomix-business-os`. naomix.pro now
 - PV page: tabs Пораки and Клиент (copy, renew, switch off), button to import from naomix.eu/app. `photoDir` is now a function (env read at call time).
 - Not yet: separate fitter accounts (fitters currently write through the owner's session as "Монтер").
 - Evidence: `tests/integration/montage.mjs`; Playwright 390: chat, link, client page, client message, no price on the client page, no page errors.
+
+## Iteration 2026-12-05 (n): KPI / command centre and strategy (V0.18)
+- `lib/kpi.mjs`: weekly person-hours (Monday weeks, breaks out), monthly invoicing (issued invoices), one alert list (overdue, soon ≤ 3 days, horizon) from invoices, PV start/end, partner proofs, records, risk reviews. `lib/strategy.mjs`: risk score/levels, weighted decision matrix, opportunity score (effort and risk count against), plan progress per 30/60/90/365, validation.
+- Migration 011 `strategy_items`. `server/insights.mjs`: `GET /workspaces/:ws/kpi`, `GET/POST/PUT/DELETE /workspaces/:ws/strategy` (owner only, versions).
+- Pages `kpi.html` (tiles, alerts, SVG bar charts that size to their box, "no data yet" when empty) and `strategy.html` (risks, opportunities, decisions, plans, SWOT with live score previews); shared `web/common.mjs`; links in the workspace toolbar. Journey already covers reflection, decision journal, social-skills practice and rituals; the map now says so.
+- Evidence: `tests/kpi.test.mjs`, `tests/strategy.test.mjs`, `tests/integration/insights.mjs`; Playwright 390 and 1440 (a 'null' text and crowded labels found and fixed).
