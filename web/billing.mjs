@@ -92,7 +92,8 @@ function editor(doc) {
   vat.onchange = recalc;
   const form = el('form', {class: 'stack'},
     field('Клиент (Firma)', input('client', {required: true})), field('Адреса на клиентот', el('textarea', {name: 'client_address', style: 'min-height:70px', text: doc.client_address || ''})),
-    field('ДДВ број на клиентот (USt-IdNr.)', input('client_vat_id')), field('Проект / објект', input('project')),
+    field('ДДВ број на клиентот (USt-IdNr.)', input('client_vat_id')), field('Е-пошта на клиентот (за е-фактура)', input('client_email', {type: 'email'})),
+    field('Referenz на клиентот (Bestellnummer, опционално)', input('buyer_reference', {maxlength: 100})), field('Проект / објект', input('project')),
     el('div', {class: 'grid'}, field('Датум', input('issue_date', {type: 'date', value: doc.issue_date || today(), required: true})), field(doc.kind === 'quote' ? 'Важи до' : 'Рок за плаќање', input('due_date', {type: 'date'}))),
     field('Период на изведба (Leistungszeitraum)', input('service_date', {placeholder: '08.12.2026 – 09.12.2026'})),
     field('ДДВ', vat), el('p', {class: 'small muted', text: 'Подизведувач за градежни/PV работи кон германска фирма: најчесто Reverse Charge §13b. Не е даночен совет. Провери со сметководител.'}),
@@ -121,6 +122,7 @@ async function detail(id) {
   const status = async s => { try { await api(`billing/${id}/status`, 'POST', {status: s}); detail(id); } catch (e) { toast(e.message); } };
   const actions = el('div', {class: 'row'},
     el('button', {class: 'btn', onclick: () => printDoc(d), text: '🖨 A4 / PDF'}),
+    d.kind === 'invoice' ? el('button', {class: 'btn ghost', onclick: () => xrechnung(d), text: 'XRechnung (XML)'}) : null,
     ['draft', 'sent'].includes(d.status) && !d.payments.length ? el('button', {class: 'btn ghost', onclick: () => editor(d), text: 'Уреди'}) : null,
     d.status === 'draft' ? el('button', {class: 'btn ghost', onclick: () => status('sent'), text: 'Означи испратено'}) : null,
     d.kind === 'quote' && d.status === 'sent' ? el('button', {class: 'btn ghost', onclick: () => status('accepted'), text: 'Прифатена ✓'}) : null,
@@ -158,11 +160,26 @@ async function settingsForm() {
   const inp = (name, label, attrs = {}) => field(label, el('input', {name, value: s[name] ?? '', ...attrs}));
   const form = el('form', {class: 'stack'}, inp('company', 'Фирма', {required: true}), field('Адреса', el('textarea', {name: 'address', style: 'min-height:70px', text: s.address || ''})),
     el('div', {class: 'grid'}, inp('ico', 'IČO'), inp('dic', 'DIČ / Steuernummer')), inp('vat_id', 'IČ DPH / USt-IdNr.'),
-    el('div', {class: 'grid'}, inp('iban', 'IBAN'), inp('bic', 'BIC')), el('div', {class: 'grid'}, inp('email', 'Е-пошта', {type: 'email'}), inp('phone', 'Телефон')),
+    el('div', {class: 'grid'}, inp('iban', 'IBAN'), inp('bic', 'BIC')), el('div', {class: 'grid'}, inp('email', 'Е-пошта', {type: 'email'}), inp('phone', 'Телефон')), el('div', {class: 'grid'}, inp('contact_name', 'Контакт лице (за е-фактура)'), inp('country', 'Држава (SK, DE …)', {maxlength: 2, pattern: '[A-Z]{2}'})),
     el('div', {class: 'grid'}, inp('payment_days', 'Рок за плаќање (дена)', {type: 'number', min: 0, max: 120}), inp('tax_reserve_pct', 'Резерва за данок %', {type: 'number', min: 0, max: 60})),
     el('button', {class: 'btn', text: 'Зачувај'}));
   form.onsubmit = async e => { e.preventDefault(); const v = Object.fromEntries(new FormData(form)); try { await api('billing/settings', 'PUT', {...v, payment_days: Number(v.payment_days), tax_reserve_pct: Number(v.tax_reserve_pct)}); close(); list(); } catch (err) { toast(err.message); } };
   sheet('Поставки на фирмата', el('p', {class: 'small muted', text: 'Овие податоци се печатат на секоја понуда и фактура. Провери ги со сметководител.'}), form);
+}
+
+// XRechnung 3.0 download, or a list of what is still missing.
+async function xrechnung(d) {
+  const res = await fetch(`/api/v1/workspaces/${workspace}/billing/${d.id}/xrechnung`, {credentials: 'same-origin', cache: 'no-store'});
+  if (res.status === 422) {
+    const j = await res.json();
+    sheet('XRechnung: недостасува', el('p', {text: 'За е-фактура (EN 16931) пополни:'}), el('ul', {}, ...j.missing.map(m => el('li', {text: m.text}))),
+      el('div', {class: 'row'}, el('button', {class: 'btn', onclick: () => editor(d), text: 'Уреди фактура'}), el('button', {class: 'btn ghost', onclick: settingsForm, text: 'Поставки на фирмата'})));
+    return;
+  }
+  if (!res.ok) return toast('Грешка ' + res.status);
+  const url = URL.createObjectURL(await res.blob()), a = el('a', {href: url, download: `XRechnung-${d.number}.xml`});
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  toast('XRechnung е преземена. Пред праќање провери ја во програмата на клиентот или кај сметководител.');
 }
 
 // ---------------------------------------------------------------- print (German)
