@@ -120,3 +120,8 @@ The owner renamed the repository to `mio99mk/naomix-business-os`. naomix.pro now
 ## Iteration 2026-12-05 (h): Journey AI on naomix.pro (V0.12)
 - `server/journey-ai.mjs` ports `a=ai_key` and `a=ai` from naomix.eu: Claude (claude-haiku-5-5 fast, claude-sonnet-5-5 deep, optional workspace id, `ANTHROPIC_API_KEY` env fallback), OpenAI and Gemini with the same models, prices, free-tier switch and monthly budget (default 5 $, 402 when reached). Keys live per user in `j_kv`; the status call only says which are set. The transfer already copied the owner's naomix.eu settings, so keys saved there come along.
 - Evidence: journey integration test with a fake provider (no paid calls) checks hidden keys, key validation, request shape per provider, merged roles, image block, context in the system prompt, cost, Gemini thinking parts dropped, budget stop. npm test 36/36, 6/6 integration suites, build OK.
+
+## Iteration 2026-12-05 (i): iCal work days and company lookup (V0.13)
+- `server/journey-ext.mjs` ports `a=ics` (secret Google Calendar iCal address per user in `j_kv`, only `https://calendar.google.com/calendar/ical/…ics` accepted, 15-minute cache, `fresh=1`, work words filter, Berlin time incl. DST, weekly/daily repeats with BYDAY/UNTIL/COUNT, EXDATE, cancelled overrides, ±120 days) and `a=company` (RPO by IČO or name, VIES by VAT number).
+- ClickUp postponed by the owner; marked blocked in the map.
+- Evidence: `tests/journey-ext.test.mjs` (parser and expansion), journey integration with fake Google/RPO/VIES responses (URL allow-list, cache, refresh, field mapping); npm test, 6/6 integration suites, build.

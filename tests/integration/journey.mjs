@@ -157,8 +157,34 @@ try {
   assert.equal(calls[2].body.messages[0].role, 'system');
   assert.equal((await fk('ai', {messages: [{role: 'user', content: 'x'}]})).json.cost, 0.06);
   assert.equal((await fk('ai', {messages: [{role: 'user', content: 'x'}]})).status, 402, 'monthly budget (0.1 $) reached after 0.12 $');
+  // Calendar (iCal) and company lookup, with fake outside services
+  const {extDeps} = await import('../../server/journey-ext.mjs');
+  const fetched = [];
+  extDeps.fetch = async u2 => {
+    fetched.push(u2);
+    if (u2.includes('calendar.google.com')) return new Response('BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:Montage\nDTSTART:' + new Date().toISOString().slice(0, 10).replaceAll('-', '') + 'T060000Z\nDTEND:' + new Date().toISOString().slice(0, 10).replaceAll('-', '') + 'T140000Z\nEND:VEVENT\nEND:VCALENDAR', {status: 200});
+    if (u2.includes('vies')) return Response.json({isValid: true, name: 'NAOMIX s.r.o.', address: 'Ulica 1\n 811 01 Bratislava'});
+    if (u2.includes('rpo')) return Response.json({results: [{fullNames: [{value: 'Stará', validTo: '2020-01-01'}, {value: 'Firma s.r.o.'}], identifiers: [{value: '12345678'}], addresses: [{street: 'Hlavná', buildingNumber: '5', postalCodes: ['01001'], municipality: {value: 'Žilina'}}]}]});
+    return new Response('', {status: 404});
+  };
+  assert.deepEqual((await fk('ics')).json, {ready: false, words: 'Работа|Arbeit|Montage|EKD|Baustelle|🔧', days: []});
+  assert.equal((await fk('ics', {url: 'https://evil.example/cal.ics'})).status, 400, 'only Google Calendar iCal addresses');
+  assert.equal((await fk('ics', {url: 'https://calendar.google.com/calendar/ical/abc%40group/private-xyz/basic.ics', words: 'Montage'})).json.ok, true);
+  const cal = (await fk('ics')).json;
+  assert.equal(cal.ready, true);
+  assert.equal(Object.values(cal.days)[0].h, 8);
+  await fk('ics');
+  assert.equal(fetched.filter(x => x.includes('calendar')).length, 1, 'cached for 15 minutes');
+  await fk('ics', undefined, '&fresh=1');
+  assert.equal(fetched.filter(x => x.includes('calendar')).length, 2, 'fresh=1 reloads');
+  const vies = (await fk('company', {q: 'SK 2121234567'})).json.list[0];
+  assert.deepEqual([vies.src, vies.valid, vies.n, vies.addr, vies.vat], ['VIES', true, 'NAOMIX s.r.o.', 'Ulica 1 811 01 Bratislava', 'SK2121234567']);
+  const rpo = (await fk('company', undefined, '&q=12345678')).json.list[0];
+  assert.deepEqual([rpo.n, rpo.ico, rpo.addr, rpo.active], ['Firma s.r.o.', '12345678', 'Hlavná 5, 01001 Žilina', true]);
+  assert.match(fetched.at(-1), /identifier=12345678/);
+  assert.equal((await fk('company', {q: 'ab'})).status, 400);
   // Logout through Journey's own button ends the NAOMIX PRO session
   assert.equal((await fetch(base + '/login/api.php?a=logout', {method: 'POST', headers: {Origin: origin, 'X-NX': '1', Cookie: cookie, 'Content-Type': 'application/json'}, body: '{}'})).status, 200);
   assert.equal((await fk('all')).status, 401);
-  console.log('Passed Journey integration: gate, assets, private PDF, CSRF, transfer (ids, habits, mood, stats, history, settings, files), items, delta, restore, hlog, mood, ppatch, stats, files, import, AI (Claude, Gemini, ChatGPT, keys hidden, budget), not-yet functions, logout.');
+  console.log('Passed Journey integration: gate, assets, private PDF, CSRF, transfer (ids, habits, mood, stats, history, settings, files), items, delta, restore, hlog, mood, ppatch, stats, files, import, AI (Claude, Gemini, ChatGPT, keys hidden, budget), iCal work days, company lookup (RPO, VIES), not-yet functions, logout.');
 } finally { app.close(); await pool.end(); }
