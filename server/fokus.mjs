@@ -6,6 +6,7 @@ import {createReadStream} from 'node:fs';
 import {join} from 'node:path';
 import {proDataDir} from './paths.mjs';
 import {ai, aiKey} from './journey-ai.mjs';
+import {ics, company} from './journey-ext.mjs';
 
 export const TYPES = ['goal', 'task', 'habit', 'tx', 'review', 'note', 'focus', 'budget', 'quit', 'reward', 'event', 'track', 'plan', 'routine', 'ifthen', 'day', 'pref', 'growth', 'chat', 'invoice', 'doc'];
 const LOGGED = new Set(['task', 'goal', 'doc', 'growth', 'invoice', 'tx', 'note', 'habit', 'quit', 'review', 'budget']);
@@ -51,8 +52,8 @@ const moodRows = async (db, user, since) => (await db.query('SELECT d,am,pm,st,e
 // Functions that live in PHP on naomix.eu and are not on naomix.pro yet answer clearly.
 const NOT_YET = {
   cu: 'ClickUp уште не е пренесен на naomix.pro.', cu_key: 'ClickUp уште не е пренесен на naomix.pro.', cu_add: 'ClickUp уште не е пренесен на naomix.pro.', cu_done: 'ClickUp уште не е пренесен на naomix.pro.', cu_setup: 'ClickUp уште не е пренесен на naomix.pro.', cu_timer: 'ClickUp уште не е пренесен на naomix.pro.',
-  ics: 'Календарот (iCal) уште не е пренесен на naomix.pro.', remind: 'Потсетниците уште не се пренесени на naomix.pro.', push_sub: 'Push потсетниците уште не се пренесени на naomix.pro.', push_next: 'Push потсетниците уште не се пренесени на naomix.pro.',
-  company: 'Пребарувањето фирми (RPO/VIES) уште не е пренесено на naomix.pro.', report: 'Неделниот е-мејл уште не е пренесен на naomix.pro.', mailview: 'Неделниот е-мејл уште не е пренесен на naomix.pro.'
+  remind: 'Потсетниците уште не се пренесени на naomix.pro.', push_sub: 'Push потсетниците уште не се пренесени на naomix.pro.', push_next: 'Push потсетниците уште не се пренесени на naomix.pro.',
+  report: 'Неделниот е-мејл уште не е пренесен на naomix.pro.', mailview: 'Неделниот е-мејл уште не е пренесен на naomix.pro.'
 };
 
 export async function fokus({req, res, url, method, userId, userName, pool}) {
@@ -117,6 +118,8 @@ export async function fokus({req, res, url, method, userId, userName, pool}) {
       case 'me': return out({name: userName || 'NAOMIX'});
       case 'ai_key': return out(await aiKey(pool, u, input, has));
       case 'ai': return out(await ai(pool, u, input, has));
+      case 'ics': return out(await ics(pool, u, input, has, url.searchParams.get('fresh')));
+      case 'company': return out(await company(input, url.searchParams.get('q')));
       case 'lern': return out({days: {}, xp: 0, goal: 30});
       case 'ins': return out({rows: [], week: null});
       case 'all': {
