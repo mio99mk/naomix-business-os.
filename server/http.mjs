@@ -41,7 +41,7 @@ export function createApp({pool, origin, distDir, trustProxy = false, identity =
 
   async function serveStatic(path, req, res) {
     if (!distDir || !['GET', 'HEAD'].includes(req.method)) return false;
-    let file = path === '/' ? '/workspace.html' : decodeURIComponent(path);
+    let file = path === '/' ? '/workspace.html' : path === '/favicon.ico' ? '/assets/icon.svg' : decodeURIComponent(path);
     const resolved = normalize(join(distDir, file));
     if (!resolved.startsWith(distDir + sep)) return false;
     try {

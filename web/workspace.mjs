@@ -90,7 +90,7 @@ async function load() {
 }
 async function enter() {
   const me = await request('me');
-  $('scope').replaceChildren(...me.workspaces.map(w=>new Option(w.name+' · '+display(w.kind),w.id)));
+  $('scope').replaceChildren(...me.workspaces.map(w=>new Option(w.name,w.id)));
   $('gate').hidden = true; $('desk').hidden = false; await load();
 }
 $('login').onsubmit = async event => {
