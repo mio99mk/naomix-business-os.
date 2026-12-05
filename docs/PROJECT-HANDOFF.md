@@ -62,3 +62,13 @@ Not yet moved from Journey: the full PDF reader with page notes (books now open 
 
 ## Live deployment, 2026-12-05
 The owner renamed the repository to `mio99mk/naomix-business-os`. naomix.pro now deploys from its `main` branch through Hostinger Git auto-deploy (Node 22, build `npm run build`, entry `server/app.mjs`), replacing the Naomix-Demo copy that was there before. Database: u684411350_naomixpro. Verified live: `/health` reports `database: connected`; server, content and package files return 404; security headers and CSP are present; owner sign-in by email works; all Тренинг tabs load on a 390×844 viewport (20 seeded thoughts, 1,955 words); auto-deploy confirmed by merging PR #6 (favicon). The owner must change the initial password under Безбедност.
+
+## Iteration 2026-12-05 (c): PV налози and status checklist (V0.7)
+- PV orders (`web/pv.*`, `server/pv.mjs`, `lib/pv.mjs`, migration 003):
+  - numbering, plant data, delivery model, status pipeline Geplant → Montage → DC fertig → AC/Zählersetzung → Abnahme (one step forward at a time);
+  - a 9-step photo checklist that gates each status;
+  - time log (work/travel/break × people → person-hours, EUR per hour);
+  - Abnahme with a finger signature and a German A4 protocol;
+  - photos stored privately on disk (PV_DIR, default ~/naomix-pro-data/pv).
+- docs/STATUS-CHECKLIST.md is now the single overview of what is done and what is not.
+- Evidence: npm test 28/28; integration (workspace, training, pv) passed on MariaDB 10.11; a Chrome 390×844 flow with a blocked status, 9 photos, three status steps, a time entry, a signature, acceptance and the A4 PDF produced no console errors.
