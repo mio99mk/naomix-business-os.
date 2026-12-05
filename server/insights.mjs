@@ -30,6 +30,7 @@ export async function insights({path, method, userId, pool, body, send, query}) 
     const records = (await pool.query("SELECT title, status, DATE_FORMAT(end_date,'%Y-%m-%d') AS end_date FROM records WHERE workspace_id=? AND end_date IS NOT NULL", [ws])).rows;
     const risks = (await pool.query("SELECT title, data, DATE_FORMAT(review_date,'%Y-%m-%d') AS review FROM strategy_items WHERE workspace_id=? AND kind='risk' AND review_date IS NOT NULL", [ws])).rows.filter(r => JSON.parse(r.data).status !== 'closed');
     const contracts = (await pool.query("SELECT title, data FROM finance_items WHERE workspace_id=? AND kind='contract'", [ws])).rows.map(r => ({title: r.title, ...cancelBy(JSON.parse(r.data), t)}));
+    const follow = (await pool.query("SELECT party, summary, DATE_FORMAT(follow_up,'%Y-%m-%d') AS follow_up FROM crm_activities WHERE workspace_id=? AND done=0 AND follow_up IS NOT NULL", [ws])).rows;
     const active = orders.filter(o => !['accepted', 'cancelled'].includes(o.status));
     const weeks = weeklyHours(time, t, 8);
     const open = invoices.filter(i => i.status === 'sent');
@@ -48,7 +49,7 @@ export async function insights({path, method, userId, pool, body, send, query}) 
       },
       ordersByStatus: ['planned', 'montage', 'dc_done', 'ac_done', 'accepted'].map(s => ({status: s, count: orders.filter(o => o.status === s).length})),
       weeks, months: monthlyInvoicing(invoices, t, 6),
-      alerts: alerts({invoices, orders, evidence, records, risks, contracts, today: t, horizon: 21})
+      alerts: alerts({invoices, orders, evidence, records, risks, contracts, follow, today: t, horizon: 21})
     });
   }
 

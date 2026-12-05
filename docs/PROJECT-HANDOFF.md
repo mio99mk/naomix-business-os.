@@ -169,3 +169,8 @@ The owner renamed the repository to `mio99mk/naomix-business-os`. naomix.pro now
 - Migration 012 `finance_items`, `fx_rates`. `server/finance.mjs`: `GET /api/v1/fx` (ECB daily XML, stored, asked at most every 6 h when older than today), `GET/POST/PUT/DELETE /workspaces/:ws/finance` (owner, versions). Contract cancel-by dates feed the KPI alerts.
 - Page `finance.html` (budgets with month picker, debts, reserves, contracts, break-even, scenarios, converter), linked from the workspace.
 - Evidence: `tests/finance.test.mjs`, `tests/integration/finance.mjs` (fake ECB), Playwright 390/1440.
+
+## Iteration 2026-12-05 (p): CRM (V0.20)
+- `lib/crm.mjs` (activity validation, follow-ups, funnel, template fill and missing placeholders), `content/crm-templates.json` (6 templates × DE/SK/EN/SR: quote follow-up, installation date, payment reminder, overdue notice, thanks after Abnahme, capacity offer to PV companies).
+- Migration 013 `crm_activities`; `server/crm.mjs` (`GET/POST /workspaces/:ws/crm`, `PATCH/DELETE /crm/:id`, owner only); open follow-ups feed the KPI alerts. Page `crm.html` (activities with filter and quick follow-up dates, follow-up list, conversion, templates with copy, mail and WhatsApp).
+- Evidence: `tests/crm.test.mjs`, `tests/integration/crm.mjs`, Playwright 390/1440.

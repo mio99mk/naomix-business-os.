@@ -9,6 +9,7 @@ import {training} from './training.mjs';
 import {pv} from './pv.mjs';
 import {insights} from './insights.mjs';
 import {finance} from './finance.mjs';
+import {crm} from './crm.mjs';
 import {pvClient} from './pv-client.mjs';
 import {billing} from './billing.mjs';
 import {partners} from './partners.mjs';
@@ -227,6 +228,7 @@ export function createApp({pool, origin, distDir, trustProxy = false, identity =
       if (await pv({path, method, req, res, userId, pool, body: limit => readJson(req, Math.min(limit || 16384, 1048576)), send})) return;
       if (await insights({path, method, userId, pool, body: () => readJson(req, 65536), send, query: url.searchParams})) return;
       if (await finance({path, method, userId, pool, body: () => readJson(req, 65536), send, query: url.searchParams})) return;
+      if (await crm({path, method, userId, pool, body: () => readJson(req, 65536), send, query: url.searchParams})) return;
       if (await training({path, method, req, res, userId, pool, body: () => readJson(req), send, query: url.searchParams})) return;
       if (await academy({path, method, userId, pool, body: () => readJson(req), send})) return;
       if (await journal({path, method, userId, pool, body: () => readJson(req), send})) return;
