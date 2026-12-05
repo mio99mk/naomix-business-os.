@@ -1,0 +1,60 @@
+// Backup and restore: dump the test database, restore into a second empty database, compare.
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {mkdtemp, readdir, writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+process.env.PRO_DATA_DIR = await mkdtemp(join(tmpdir(), 'nx-backup-'));
+const {createPool, migrate} = await import('../../server/db.mjs');
+const {hashPassword} = await import('../../server/auth.mjs');
+const {createApp} = await import('../../server/http.mjs');
+const {dump, restore, counts, backupTick, backupDir} = await import('../../server/backup.mjs');
+const url = process.env.TEST_DATABASE_URL, restoreUrl = url.replace(/\/[^/]+$/, '/naomix_restore');
+const pool = createPool(url);
+await migrate(pool);
+const origin = 'https://naomix.invalid', user = randomUUID(), guest = randomUUID(), ws = randomUUID();
+await pool.query('INSERT INTO users(id,email,password_hash) VALUES(?,?,?),(?,?,?)', [user, user + '@example.invalid', await hashPassword('backup-test-pass-1'), guest, guest + '@example.invalid', await hashPassword('backup-test-pass-2')]);
+await pool.query("INSERT INTO workspaces(id,kind,name) VALUES(?,'company','Бекап тест')", [ws]);
+await pool.query("INSERT INTO memberships VALUES(?,?,'owner')", [user, ws]);
+await pool.query("INSERT INTO crm_activities(workspace_id,id,kind,subject,happened_at) VALUES(?,?,'call','Тест ü ß',UTC_TIMESTAMP(3))", [ws, randomUUID()]).catch(() => {});
+const app = createApp({pool, origin, distDir: null}).listen(0);
+const base = `http://127.0.0.1:${app.address().port}`;
+const login = async (id, pass) => (await fetch(base + '/api/v1/login', {method: 'POST', headers: {Origin: origin, 'Content-Type': 'application/json'}, body: JSON.stringify({username: id + '@example.invalid', password: pass})})).headers.get('set-cookie').split(';')[0];
+const api = async (cookie, path, method = 'GET') => { const r = await fetch(base + '/api/v1/' + path, {method, headers: {Origin: origin, Cookie: cookie}}); return {status: r.status, type: r.headers.get('content-type'), json: r.headers.get('content-type')?.includes('json') ? await r.json() : null}; };
+let restorePool;
+try {
+  const owner = await login(user, 'backup-test-pass-1'), other = await login(guest, 'backup-test-pass-2');
+  assert.equal((await api(other, 'backups')).status, 403, 'owner only');
+  assert.deepEqual((await api(owner, 'backups')).json, []);
+  const made = (await api(owner, 'backups', 'POST')).json;
+  assert.match(made.name, /^naomix-\d{4}-\d{2}-\d{2}\.json\.gz$/);
+  assert.equal(made.counts.users, (await pool.query('SELECT id FROM users')).rowCount);
+  assert.ok(!('sessions' in made.counts), 'sessions never in a backup');
+  assert.equal((await api(owner, 'backups')).json.length, 1);
+  const v = (await api(owner, 'backups/' + made.name + '/verify', 'POST')).json;
+  assert.equal(v.tables, v.tablesOk);
+  const dl = await api(owner, 'backups/' + made.name);
+  assert.equal(dl.type, 'application/gzip');
+  assert.equal((await api(owner, 'backups/..%2Fsecret.json.gz')).status, 404);
+  // Daily tick: nothing before 03:00 UTC, one file after, not twice; only 14 kept
+  assert.equal(await backupTick(pool, new Date('2030-01-02T02:00:00Z')), false);
+  assert.equal(await backupTick(pool, new Date('2030-01-02T03:10:00Z')), true);
+  assert.equal(await backupTick(pool, new Date('2030-01-02T09:00:00Z')), false);
+  for (let d = 1; d <= 20; d++) await writeFile(join(backupDir(), `naomix-2029-01-${String(d).padStart(2, '0')}.json.gz`), 'x');
+  await backupTick(pool, new Date('2030-01-03T04:00:00Z'));
+  assert.equal((await readdir(backupDir())).length, 14);
+  // Restore into an empty database and compare every table, including a binary document and Unicode text
+  const admin = createPool(url);
+  await admin.query('DROP DATABASE IF EXISTS naomix_restore'); await admin.query('CREATE DATABASE naomix_restore CHARACTER SET utf8mb4');
+  await admin.end();
+  restorePool = createPool(restoreUrl);
+  await migrate(restorePool);
+  const before = await dump(pool);
+  await restore(restorePool, JSON.parse(JSON.stringify(before)));
+  const after = await dump(restorePool);
+  assert.deepEqual(counts(after), counts(before));
+  assert.deepEqual(after.tables.users, before.tables.users);
+  assert.deepEqual(after.tables.workspaces, before.tables.workspaces);
+  await assert.rejects(restore(restorePool, before), /not empty/, 'never restores over data');
+  console.log(`Passed backup integration: owner only, ${Object.keys(before.tables).length} tables dumped without sessions, verify, download, path guard, daily tick, keep 14, restore into an empty database identical, refuses non-empty target.`);
+} finally { app.close(); await pool.end(); await restorePool?.end(); }

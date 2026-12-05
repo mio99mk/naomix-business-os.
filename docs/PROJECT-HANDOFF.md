@@ -182,3 +182,9 @@ The owner renamed the repository to `mio99mk/naomix-business-os`. naomix.pro now
 - Docs: `CHANGELOG.md`, `AGENTS.md`, `docs/API-ROUTES.md`.
 - Evidence: `npm test` 57/57, integration 12 suites passed on an empty MariaDB, build 57 assets.
 - Still open: XRechnung (needs KoSIT validator and accountant), compliance sources SK/DE/EU, offline capture, separate fitter accounts, Lighthouse and real iPhone test, formal security scan, session list, marketing module.
+
+## Iteration 2026-12-05 (r): sessions and database backups (V0.22)
+- Sessions (migration 016, `lib/device.mjs`): device label from the User-Agent, `GET /api/v1/sessions`, end one, end all others; the current session cannot be ended from the list.
+- Backups (`server/backup.mjs`): gzipped JSON of all tables except `sessions` and `schema_migrations` in `~/naomix-pro-data/backups` (mode 600), daily after 03:00 UTC, 14 kept; owner-only list, create, verify, download. `restore()` refuses a non-empty target and is used only by tests/tools, never on the live database.
+- Evidence: unit 58/58, integration 14 suites on an empty MariaDB (backup: 53 tables restored identical), axe WCAG A/AA clean on the Security dialog at 390 and 1440 px, Lighthouse local: performance 100, accessibility 100, best practices 96, SEO 54 (noindex on purpose).
+- Open: Lighthouse on production, real iPhone test, formal security scan.

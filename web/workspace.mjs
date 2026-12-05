@@ -266,6 +266,29 @@ $('security').onclick=()=>{
     const wrap=el('label',label),input=el('input');input.type='password';input.name=name;input.required=true;input.autocomplete=auto;if(name!=='current')input.minLength=12;wrap.append(input);form.append(wrap);
   }
   form.append(el('button','Промени ја лозинката'),msg);body.append(form);
+  // Signed-in devices
+  const dev=el('section');dev.append(el('h3','Најавени уреди'));const list=el('ul'),dmsg=el('p');dmsg.setAttribute('role','status');list.className='sessions';
+  const two=n=>String(n).padStart(2,'0'),fmt=t=>{const d=new Date(t);return `${d.getDate()}.${d.getMonth()+1}. ${two(d.getHours())}:${two(d.getMinutes())}`;};
+  const load=async()=>{try{const rows=await request('sessions');list.replaceChildren(...rows.map(r=>{
+      const li=el('li');li.append(el('strong',r.device+(r.current?' (овој уред)':'')),el('span',(r.created?' · најава '+fmt(r.created):'')+' · важи до '+fmt(r.expires)));
+      if(!r.current){const b=el('button','Одјави');b.className='secondary';b.setAttribute('aria-label','Одјави '+r.device);b.onclick=async()=>{try{await request('sessions/'+r.id,'DELETE');dmsg.textContent=r.device+' е одјавен.';load();}catch(err){dmsg.textContent=err.message;}};li.append(' ',b);}
+      return li;}));}catch(err){dmsg.textContent=err.message;}};
+  const all=el('button','Одјави ги сите други уреди');all.className='secondary';
+  all.onclick=async()=>{try{const r=await request('sessions/others','POST',{});dmsg.textContent='Одјавени уреди: '+r.ended+'.';load();}catch(err){dmsg.textContent=err.message;}};
+  dev.append(list,all,dmsg);body.append(dev);load();
+  // Database backups (owner only): daily automatic, manual now, integrity check, download
+  const bk=el('section');bk.append(el('h3','Бекап на базата'),el('p','Секој ден по 03:00 (UTC) автоматски, се чуваат последните 14. Датотеката има приватни податоци: чувај ја само кај тебе.'));
+  const blist=el('ul');blist.className='sessions';const bmsg=el('p');bmsg.setAttribute('role','status');
+  const kb=n=>Math.max(1,Math.round(n/1024))+' KB';
+  const bload=async()=>{try{const rows=await request('backups');blist.replaceChildren(...(rows.length?rows:[{empty:true}]).map(r=>{const li=el('li');
+      if(r.empty){li.textContent='Уште нема бекап.';return li;}
+      const a=el('a',r.name.slice(7,17));a.href='/api/v1/backups/'+encodeURIComponent(r.name);a.download=r.name;
+      const chk=el('button','Провери');chk.className='secondary';chk.setAttribute('aria-label','Провери бекап '+r.name.slice(7,17));
+      chk.onclick=async()=>{try{const v=await request('backups/'+encodeURIComponent(r.name)+'/verify','POST',{});bmsg.textContent=`${r.name.slice(7,17)}: исправен, ${v.tablesOk}/${v.tables} табели, ${v.rows} записи.`;}catch(err){bmsg.textContent=err.message;}};
+      li.append(a,' · '+kb(r.bytes)+' ',chk);return li;}));}catch(err){bmsg.textContent=err.message;}};
+  const now=el('button','Направи бекап сега');now.className='secondary';
+  now.onclick=async()=>{now.disabled=true;try{const r=await request('backups','POST',{});bmsg.textContent='Бекапот е направен: '+r.name.slice(7,17)+'.';bload();}catch(err){bmsg.textContent=err.message;}finally{now.disabled=false;}};
+  bk.append(blist,now,bmsg);body.append(bk);bload();
   form.onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(form));
     if(v.next!==v.repeat){msg.textContent='Новите лозинки не се исти.';return;}
     try{await request('password','POST',{current:v.current,next:v.next});form.reset();msg.textContent='Лозинката е променета. Другите уреди се одјавени.';}

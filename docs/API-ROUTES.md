@@ -1,10 +1,12 @@
-# API routes (V0.21)
+# API routes (V0.22)
 
 All routes are under `/api/v1`, need a session cookie and the CSRF header on writes, and check workspace membership on the server. `:ws` is the workspace id. The formal description in `api/openapi.json` still covers only the first STEP 01 routes; this list is the current reference.
 
 | Area | Method and path | What it does |
 |---|---|---|
 | Account | `GET /me` | Signed-in user and workspaces |
+| Account | `GET /sessions`, `DELETE /sessions/:id`, `POST /sessions/others` | Signed-in devices |
+| Backups (owner) | `GET/POST /backups`, `POST /backups/:name/verify`, `GET /backups/:name` | Daily database backups |
 | Records | `GET/POST /workspaces/:ws/records` | Tasks, contacts, partners, goals and other records |
 | Journal | `GET/POST/PUT/DELETE /workspaces/:ws/memory[/:id]`, `.../ledger[/:id]`, `GET .../cash-flow` | Memory notes, ledger, cash flow |
 | Documents | `GET/POST /workspaces/:ws/documents`, `GET/PUT/DELETE .../documents/:id`, `GET .../versions/:n` | Versioned documents |

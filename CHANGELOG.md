@@ -2,6 +2,11 @@
 
 Details, evidence and blockers for each version are in `docs/PROJECT-HANDOFF.md`.
 
+## 0.22.0 — 2026-12-05
+- Sessions: list of signed-in devices, end one device, end all others.
+- Database backups: daily gzipped JSON in the private data folder (14 kept), create, verify and download in Security; restore into an empty database tested.
+- Lighthouse on the local build: performance 100, accessibility 100.
+
 ## 0.21.0 — 2026-12-05
 - Plantafel: crews × days board with tap-to-assign and drag, notes, week copy without overwriting, crew colours, utilisation, Gantt with a today line.
 - Payment reminders: Zahlungserinnerung, 1. Mahnung, Letzte Mahnung with new due dates and a German letter (copy, e-mail, print); the KPI alerts use the new due date.

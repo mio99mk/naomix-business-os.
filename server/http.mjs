@@ -11,6 +11,7 @@ import {insights} from './insights.mjs';
 import {finance} from './finance.mjs';
 import {crm} from './crm.mjs';
 import {plan} from './plan.mjs';
+import {backups} from './backup.mjs';
 import {pvClient} from './pv-client.mjs';
 import {billing} from './billing.mjs';
 import {partners} from './partners.mjs';
@@ -22,6 +23,7 @@ import {isJourneyAsset, servePage, serveAsset, servePrivateDoc, transferJourney}
 import {summarize} from '../lib/status.mjs';
 import {verifyPassword, hashPassword, token, digest} from './auth.mjs';
 import {verifyNaomixId} from './identity.mjs';
+import {deviceLabel} from '../lib/device.mjs';
 
 const kinds = new Set(['task','company','contact','lead','partner','project','goal','habit','campaign','lesson','document','compliance']);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -161,7 +163,7 @@ export function createApp({pool, origin, distDir, trustProxy = false, identity =
         }
         await pool.query('DELETE FROM sessions WHERE expires_at < UTC_TIMESTAMP(3)');
         const session = token();
-        await pool.query(`INSERT INTO sessions(id_hash,user_id,expires_at) VALUES(?,?,UTC_TIMESTAMP(3) + INTERVAL ${sessionHours} HOUR)`, [digest(session), user.id]);
+        await pool.query(`INSERT INTO sessions(id_hash,user_id,expires_at,created_at,device) VALUES(?,?,UTC_TIMESTAMP(3) + INTERVAL ${sessionHours} HOUR,UTC_TIMESTAMP(3),?)`, [digest(session), user.id, deviceLabel(req.headers['user-agent'])]);
         res.setHeader('Set-Cookie', `${cookieName}=${session}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${sessionHours * 3600}`);
         return send(200, {ok: true});
       }
@@ -179,6 +181,24 @@ export function createApp({pool, origin, distDir, trustProxy = false, identity =
         const workspaces = (await pool.query('SELECT w.id,w.kind,w.name FROM workspaces w JOIN memberships m ON m.workspace_id=w.id WHERE m.user_id=? ORDER BY w.kind DESC', [userId])).rows;
         const email = (await pool.query('SELECT email FROM users WHERE id=?', [userId])).rows[0]?.email;
         return send(200, {id: userId, email, workspaces});
+      }
+      // Sessions: list signed-in devices, end one, or end all others. The id shown is a prefix of the stored hash, never the cookie.
+      if (path === '/api/v1/sessions' && method === 'GET') {
+        const rows = (await pool.query("SELECT id_hash, device, DATE_FORMAT(created_at,'%Y-%m-%dT%H:%i:%sZ') AS created, DATE_FORMAT(expires_at,'%Y-%m-%dT%H:%i:%sZ') AS expires FROM sessions WHERE user_id=? AND expires_at > UTC_TIMESTAMP(3) ORDER BY created_at DESC", [userId])).rows;
+        const mine = digest(session);
+        return send(200, rows.map(r => ({id: r.id_hash.slice(0, 16), device: r.device || 'Непознат уред', created: r.created, expires: r.expires, current: r.id_hash === mine})));
+      }
+      if (path === '/api/v1/sessions/others' && method === 'POST') {
+        const out = await pool.query('DELETE FROM sessions WHERE user_id=? AND id_hash<>?', [userId, digest(session)]);
+        await pool.query("INSERT INTO audit_logs(user_id,action) VALUES(?,'user.sessions_end_others')", [userId]);
+        return send(200, {ended: out.rowCount});
+      }
+      const endOne = /^\/api\/v1\/sessions\/([a-f0-9]{16})$/.exec(path);
+      if (endOne && method === 'DELETE') {
+        const out = await pool.query('DELETE FROM sessions WHERE user_id=? AND LEFT(id_hash,16)=? AND id_hash<>?', [userId, endOne[1], digest(session)]);
+        if (!out.rowCount) return send(404, {error: 'Сесијата не постои или е оваа'});
+        await pool.query("INSERT INTO audit_logs(user_id,action) VALUES(?,'user.session_end')", [userId]);
+        return send(200, {ok: true});
       }
       if (path === '/api/v1/password' && method === 'POST') {
         const input = await readJson(req);
@@ -231,6 +251,7 @@ export function createApp({pool, origin, distDir, trustProxy = false, identity =
       if (await finance({path, method, userId, pool, body: () => readJson(req, 65536), send, query: url.searchParams})) return;
       if (await crm({path, method, userId, pool, body: () => readJson(req, 65536), send, query: url.searchParams})) return;
       if (await plan({path, method, userId, pool, body: () => readJson(req, 65536), send, query: url.searchParams})) return;
+      if (await backups({path, method, userId, pool, send, res})) return;
       if (await training({path, method, req, res, userId, pool, body: () => readJson(req), send, query: url.searchParams})) return;
       if (await academy({path, method, userId, pool, body: () => readJson(req), send})) return;
       if (await journal({path, method, userId, pool, body: () => readJson(req), send})) return;
