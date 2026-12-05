@@ -143,7 +143,7 @@ function editor(resource,entry,kinds) {
     catch(e){msg.textContent=e.message;}finally{for(const ctl of form.elements)ctl.disabled=false;}
   }
   form.onsubmit=e=>{e.preventDefault();const values=Object.fromEntries(new FormData(form));if(entry)values.version=entry.version;mutate(entry?(resource==='records'?'PATCH':'PUT'):'POST',values);};
-  if(entry&&resource!=='records')form.append(button('Избриши',()=>{if(confirm('Трајно да се избрише овој запис?'))mutate('DELETE',{version:entry.version});}));
+  if(entry)form.append(button('Избриши',()=>{if(confirm('Трајно да се избрише овој запис?'))mutate('DELETE',{version:entry.version});}));
   body.append(form);
 }
 function records(title,kinds,board=false){
@@ -194,6 +194,28 @@ function cashHistory(){
   }
   select.onchange=draw;draw();return section;
 }
+function dailyReview() {
+  const section=panel('Следни чекори');
+  const pending=data.records.filter(record=>record.status!=='done');
+  const dated=pending.filter(record=>record.end_date).sort((a,b)=>a.end_date.localeCompare(b.end_date));
+  for (const record of dated.slice(0,4)) {
+    const date=record.end_date.slice(0,10);
+    const prefix=date<today()?'Поминат рок':date===today()?'Денес':'Рок';
+    section.append(row(record.title,prefix+' · '+date,button('Отвори',()=>editor('records',record))));
+  }
+  if(!dated.length)section.append(el('p','Нема отворени записи со рок.'));
+  const planning=el('a','Планирај рокови →');
+  planning.href='planning.html?workspace='+encodeURIComponent($('scope').value);
+  section.append(planning);
+  const review=panel('Неделен преглед');
+  const since=new Date();since.setDate(since.getDate()-6);since.setHours(0,0,0,0);
+  const updated=data.records.filter(record=>new Date(record.updated_at)>=since);
+  review.append(row('Завршени записи ажурирани во последните 7 дена',String(updated.filter(r=>r.status==='done').length)),
+    row('Отворени цели',String(pending.filter(r=>r.kind==='goal').length)),
+    row('Отворени проекти',String(pending.filter(r=>r.kind==='project').length)));
+  for(const flow of data.flow)review.append(row('Нето паричен тек · '+flow.currency,flow.net));
+  const grid=el('div',undefined,'grid');grid.append(section,review);return grid;
+}
 function render(){
   const view=$('view');view.replaceChildren();
   $('areas').replaceChildren(...areas.map(name=>{const b=button(display(name),()=>{area=name;render();});if(name===area)b.setAttribute('aria-current','page');return b;}));
@@ -204,13 +226,13 @@ function render(){
     const tasks=data.records.filter(r=>r.kind==='task'),done=tasks.filter(r=>r.status==='done').length;
     const plan=panel('Напредок на задачите'),progress=el('progress');progress.max=tasks.length||1;progress.value=done;progress.setAttribute('aria-label','Завршени задачи');
     plan.append(el('p',done+' од '+tasks.length+' завршени','figure'),progress);
-    view.append(plan,records('Список на задачи',['task']));
-  }else if(area==='Self')view.append(records('Цели и навики',personalKinds),journal('memory','Контекст и меморија'));
+    view.append(dailyReview(),plan,records('Список на задачи',['task']));
+  }else if(area==='Self'){const link=el('a','Дневник на навики, вештини и цели →');link.href='self.html';view.append(link,records('Цели и навики',personalKinds),journal('memory','Контекст и меморија'));}
   else if(area==='Academy'){
     const link=el('a','Отвори академија →');link.href='academy.html';view.append(link,records('План за учење',['lesson']));
   }else if(area==='Business'){
     const links=el('div',undefined,'row');
-    for(const [text,href] of [['Планирање','planning.html?workspace='+encodeURIComponent($('scope').value)],['Приватни документи','documents.html'],['Процена на понуда','qualification.html']]){
+    for(const [text,href] of [['Продажба и кампањи','sales.html'],['Стратегија, партнери и локации','operations.html'],['Планирање','planning.html?workspace='+encodeURIComponent($('scope').value)],['Приватни документи','documents.html'],['Процена на понуда','qualification.html']]){
       const a=el('a',text+' →');a.href=href;links.append(a);
     }
     view.append(links,records('Работа по статус',businessKinds,true));
@@ -218,7 +240,7 @@ function render(){
   else{
     const grid=el('div',undefined,'grid');
     for(const f of data.flow){const box=panel(f.currency);box.append(el('p',f.net,'figure'),el('p','Нето паричен тек'),row('Приходи',f.income),row('Трошоци',f.expense));grid.append(box);}
-    view.append(grid);if(data.ledger.length)view.append(cashHistory());view.append(journal('ledger','Трансакции'));
+    const link=el('a','Фактури, плаќања и резерви →');link.href='finance.html';view.append(link,grid);if(data.ledger.length)view.append(cashHistory());view.append(journal('ledger','Трансакции'));
   }
 }
 function search(){
