@@ -117,11 +117,48 @@ try {
   assert.equal((await fk('fdel', undefined, '&id=' + file.id)).status, 200);
   // Backup import (Извоз → Увоз) and functions not yet moved
   assert.equal((await fk('import', {items: [{id: 41, type: 'goal', data: {n: 'Резерва'}}, {type: 'nope', data: {}}]})).json.count, 1);
-  const ai = await fk('ai', {messages: [{role: 'user', content: 'hi'}]});
-  assert.equal(ai.status, 501);
-  assert.match(ai.json.error, /naomix\.eu/);
+  // AI: keys stay on the server, each provider gets the right request, the monthly budget is enforced
+  delete process.env.ANTHROPIC_API_KEY;
+  const {aiDeps} = await import('../../server/journey-ai.mjs');
+  const calls = [];
+  aiDeps.fetch = async (u2, init) => {
+    calls.push({url: u2, headers: init.headers, body: JSON.parse(init.body)});
+    const body = u2.includes('anthropic') ? {content: [{type: 'text', text: 'Здраво од Claude'}], usage: {input_tokens: 100000, output_tokens: 100000}}
+      : u2.includes('openai') ? {choices: [{message: {content: 'Здраво од ChatGPT'}}], usage: {prompt_tokens: 10, completion_tokens: 10}}
+      : {candidates: [{content: {parts: [{text: 'мисла', thought: true}, {text: 'Здраво од Gemini'}]}}], usageMetadata: {promptTokenCount: 5, candidatesTokenCount: 5}};
+    return new Response(JSON.stringify(body), {status: 200, headers: {'content-type': 'application/json'}});
+  };
+  assert.equal((await fk('ai_key')).json.ready, false);
+  assert.equal((await fk('ai', {messages: [{role: 'user', content: 'здраво'}]})).status, 409, 'no key → not connected');
+  assert.equal((await fk('ai_key', {key: 'not a key'})).status, 400);
+  const ant = 'sk-ant-' + 'a'.repeat(40), oai = 'sk-' + 'b'.repeat(40), gem = 'AIza' + 'c'.repeat(30);
+  assert.equal((await fk('ai_key', {key: `paste: ${ant} wrkspc_abc123`, budget: 0.1})).json.ok, true);
+  assert.equal((await fk('ai_key', {okey: oai, gkey: gem, gfree: true})).json.ok, true);
+  assert.equal((await fk('ai_key', {okey: 'bad'})).status, 400);
+  const st = (await fk('ai_key')).json;
+  assert.deepEqual([st.ready, st.ws, st.openai, st.gemini, st.gfree, st.budget], [true, true, true, true, true, 0.1]);
+  assert.ok(!JSON.stringify(st).includes('sk-') && !JSON.stringify(st).includes('AIza'), 'keys are never sent back');
+  const c1 = (await fk('ai', {messages: [{role: 'user', content: 'Колку часа работев?'}, {role: 'user', content: 'и вчера?'}], context: 'Денес: 8 ч', image: 'AAAA'})).json;
+  assert.equal(c1.text, 'Здраво од Claude');
+  assert.equal(c1.model, 'Haiku');
+  assert.equal(calls[0].headers['x-api-key'], ant);
+  assert.equal(calls[0].headers['anthropic-workspace-id'], 'wrkspc_abc123');
+  assert.equal(calls[0].body.model, 'claude-haiku-5-5');
+  assert.equal(calls[0].body.messages.length, 1, 'same-role messages are merged');
+  assert.equal(calls[0].body.messages[0].content[0].type, 'image');
+  assert.match(calls[0].body.system, /Денес: 8 ч/);
+  assert.equal(c1.cost, 0.06);
+  const g = (await fk('ai', {prov: 'gemini', mode: 'deep', messages: [{role: 'user', content: 'x'}]})).json;
+  assert.equal(g.text, 'Здраво од Gemini', 'thinking parts are dropped');
+  assert.equal(calls[1].headers['x-goog-api-key'], gem);
+  assert.match(calls[1].url, /gemini-3\.8-flash:generateContent$/);
+  assert.equal(g.cost, 0, 'Gemini free tier');
+  assert.equal((await fk('ai', {prov: 'openai', messages: [{role: 'user', content: 'x'}]})).json.text, 'Здраво од ChatGPT');
+  assert.equal(calls[2].body.messages[0].role, 'system');
+  assert.equal((await fk('ai', {messages: [{role: 'user', content: 'x'}]})).json.cost, 0.06);
+  assert.equal((await fk('ai', {messages: [{role: 'user', content: 'x'}]})).status, 402, 'monthly budget (0.1 $) reached after 0.12 $');
   // Logout through Journey's own button ends the NAOMIX PRO session
   assert.equal((await fetch(base + '/login/api.php?a=logout', {method: 'POST', headers: {Origin: origin, 'X-NX': '1', Cookie: cookie, 'Content-Type': 'application/json'}, body: '{}'})).status, 200);
   assert.equal((await fk('all')).status, 401);
-  console.log('Passed Journey integration: gate, assets, private PDF, CSRF, transfer (ids, habits, mood, stats, history, settings, files), items, delta, restore, hlog, mood, ppatch, stats, files, import, not-yet functions, logout.');
+  console.log('Passed Journey integration: gate, assets, private PDF, CSRF, transfer (ids, habits, mood, stats, history, settings, files), items, delta, restore, hlog, mood, ppatch, stats, files, import, AI (Claude, Gemini, ChatGPT, keys hidden, budget), not-yet functions, logout.');
 } finally { app.close(); await pool.end(); }
