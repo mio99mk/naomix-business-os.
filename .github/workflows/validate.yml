@@ -46,10 +46,10 @@ jobs:
       - name: Restore backup to separate database and compare private data
         run: |
           set -eu
-          pg_dump --format=custom "$DATABASE_URL" > "$RUNNER_TEMP/naomix.dump"
+          docker exec "${{ job.services.postgres.id }}" pg_dump --format=custom -U postgres naomix_ci > "$RUNNER_TEMP/naomix.dump"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE naomix_restored'
           restored="${DATABASE_URL%/*}/naomix_restored"
-          pg_restore --exit-on-error --dbname="$restored" "$RUNNER_TEMP/naomix.dump"
+          docker exec -i "${{ job.services.postgres.id }}" pg_restore --exit-on-error -U postgres --dbname=naomix_restored < "$RUNNER_TEMP/naomix.dump"
           query="SELECT (SELECT count(*) FROM users),(SELECT count(*) FROM audit_logs),(SELECT count(*) FROM academy_attempts),(SELECT md5(contents) FROM private_documents WHERE filename='restore-fixture.txt')"
           original=$(psql "$DATABASE_URL" -Atc "$query")
           copy=$(psql "$restored" -Atc "$query")
