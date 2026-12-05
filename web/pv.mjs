@@ -114,7 +114,7 @@ async function detail(id) {
   view.replaceChildren(
     el('button', {class: 'btn ghost', onclick: list, text: '← Налози'}),
     el('p', {class: 'eyebrow', style: 'margin-top:14px', text: o.number}), el('h1', {text: o.title}),
-    el('div', {class: 'row'}, el('span', {class: 'pill ' + o.status, text: statusName(o.status)}), el('span', {class: 'small muted', text: [o.address, o.kwp && o.kwp + ' kWp'].filter(Boolean).join(' · ')})),
+    el('div', {class: 'row'}, el('span', {class: 'pill ' + o.status, text: statusName(o.status)}), el('span', {class: 'small muted', text: [o.address, o.kwp && o.kwp + ' kWp'].filter(Boolean).join(' · ')}), el('a', {class: 'small', href: `billing.html?workspace=${workspace}`, text: 'Понуди/фактури →'})),
     stepper, el('div', {class: 'row'}, advance, idx > 0 && o.status !== 'accepted' ? el('button', {class: 'btn ghost', onclick: async () => { await api(pvPath(id + '/status'), 'POST', {status: statuses[idx - 1][0]}); detail(id); }, text: 'Чекор назад'}) : null),
     el('div', {class: 'segment'}, ...tabs.map(([k, t]) => el('button', {type: 'button', 'aria-pressed': String(section === k), onclick: () => { section = k; detail(id); }, text: t}))),
     body);
@@ -203,6 +203,7 @@ function info(body, o) {
   const model = {subcontract: 'Подизведувач (Werkvertrag)', brokerage: 'Посредување (провизија)', direct: 'Директно изведување'}[o.model];
   body.append(el('div', {class: 'card stack'}, el('dl', {class: 'kv'}, ...[['Налогодавач', o.client], ['Контакт', o.contact], ['Адреса', o.address], ['kWp', o.kwp], ['Модули', o.modules], ['Инвертер', o.inverter], ['Модел', model], ['Период', [o.start_date, o.end_date].filter(Boolean).join(' – ')], ['Цена', o.price && o.price + ' EUR']].flatMap(([k, v]) => [el('dt', {text: k}), el('dd', {text: v || '—'})])),
     o.notes ? el('p', {text: o.notes}) : null,
+    el('div', {class: 'row'}, el('a', {class: 'btn ghost', href: `billing.html?workspace=${workspace}&from_order=${o.id}&kind=quote`, text: '📄 Понуда од налогот'}), el('a', {class: 'btn ghost', href: `billing.html?workspace=${workspace}&from_order=${o.id}&kind=invoice`, text: '🧾 Фактура од налогот'})),
     o.address ? el('a', {class: 'btn ghost', href: 'https://www.openstreetmap.org/search?query=' + encodeURIComponent(o.address), target: '_blank', rel: 'noopener', text: '🗺 Мапа (OpenStreetMap)'}) : null,
     el('button', {class: 'btn', onclick: () => orderForm(o), text: 'Уреди'})));
 }
