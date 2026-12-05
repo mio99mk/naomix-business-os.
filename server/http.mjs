@@ -6,6 +6,7 @@ import {academy} from './academy.mjs';
 import {handleDocuments} from './documents.mjs';
 import {journal} from './journal.mjs';
 import {training} from './training.mjs';
+import {pv} from './pv.mjs';
 import {verifyPassword, hashPassword, token, digest} from './auth.mjs';
 import {verifyNaomixId} from './identity.mjs';
 
@@ -24,11 +25,11 @@ function securityHeaders(res) {
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 }
 
-async function readJson(req) {
+async function readJson(req, limit = 16384) {
   let raw = '';
   for await (const chunk of req) {
     raw += chunk;
-    if (Buffer.byteLength(raw) > 16384) throw Object.assign(Error('Too large'), {status: 413});
+    if (Buffer.byteLength(raw) > limit) throw Object.assign(Error('Too large'), {status: 413});
   }
   try { return JSON.parse(raw); } catch { throw Object.assign(Error('Invalid JSON'), {status: 400}); }
 }
@@ -136,6 +137,7 @@ export function createApp({pool, origin, distDir, trustProxy = false, identity =
         return send(200, {ok: true});
       }
       if (await handleDocuments({path, method, req, res, pool, userId, send})) return;
+      if (await pv({path, method, req, res, userId, pool, body: limit => readJson(req, Math.min(limit || 16384, 1048576)), send})) return;
       if (await training({path, method, req, res, userId, pool, body: () => readJson(req), send, query: url.searchParams})) return;
       if (await academy({path, method, userId, pool, body: () => readJson(req), send})) return;
       if (await journal({path, method, userId, pool, body: () => readJson(req), send})) return;

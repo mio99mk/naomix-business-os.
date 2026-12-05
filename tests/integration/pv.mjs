@@ -1,0 +1,61 @@
+// End-to-end test of PV orders against MySQL/MariaDB.
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {mkdtemp} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+process.env.PV_DIR = await mkdtemp(join(tmpdir(), 'naomix-pv-'));
+const {createPool, migrate} = await import('../../server/db.mjs');
+const {hashPassword} = await import('../../server/auth.mjs');
+const {createApp} = await import('../../server/http.mjs');
+const {checklist} = await import('../../lib/pv.mjs');
+
+const pool = createPool(process.env.TEST_DATABASE_URL);
+await migrate(pool);
+const origin = 'https://naomix.invalid', user = randomUUID(), company = randomUUID(), other = randomUUID();
+await pool.query('INSERT INTO users(id,email,password_hash) VALUES(?,?,?)', [user, user + '@example.invalid', await hashPassword('pv-test-password-1')]);
+for (const w of [company, other]) await pool.query("INSERT INTO workspaces(id,kind,name) VALUES(?,'company','x')", [w]);
+await pool.query("INSERT INTO memberships VALUES(?,?,'owner')", [user, company]);
+const app = createApp({pool, origin, distDir: null}).listen(0);
+const base = `http://127.0.0.1:${app.address().port}`;
+let cookie;
+const api = async (path, method = 'GET', data, headers = {}) => {
+  const res = await fetch(base + '/api/v1/workspaces/' + path, {method, headers: {Origin: origin, 'Content-Type': 'application/json', Cookie: cookie, ...headers}, body: data === undefined ? undefined : Buffer.isBuffer(data) ? data : JSON.stringify(data)});
+  return {status: res.status, json: (res.headers.get('content-type') || '').includes('json') ? await res.json() : null, res};
+};
+try {
+  const login = await fetch(base + '/api/v1/login', {method: 'POST', headers: {Origin: origin, 'Content-Type': 'application/json'}, body: JSON.stringify({username: user + '@example.invalid', password: 'pv-test-password-1'})});
+  cookie = login.headers.get('set-cookie').split(';')[0];
+  assert.equal((await api(other + '/pv')).status, 403);
+  const created = await api(company + '/pv', 'POST', {title: 'EFH Müller', client: 'Solar GmbH', address: 'Hauptstr. 1, Leipzig', kwp: '12.30', modules: 28, inverter: 'Fronius Symo 10', roof: 'tile', start_date: '2026-12-08', end_date: '2026-12-09', price: '2460.00'});
+  assert.equal(created.status, 201);
+  const o = created.json;
+  assert.match(o.number, /^PV-\d{4}-001$/);
+  assert.equal(o.kwp, '12.30');
+  assert.equal((await api(company + '/pv', 'POST', {title: 'x', kwp: '1.234'})).status, 422);
+  const path = company + '/pv/' + o.id;
+  const blocked = await api(path + '/status', 'POST', {status: 'montage'});
+  assert.equal(blocked.status, 422);
+  assert.deepEqual(blocked.json.missing, ['roof_before']);
+  assert.equal((await api(path + '/photos', 'POST', Buffer.from('x'), {'Content-Type': 'text/plain', 'X-Step': 'roof_before'})).status, 415);
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+  for (const c of checklist) assert.equal((await api(path + '/photos', 'POST', jpeg, {'Content-Type': 'image/jpeg', 'X-Step': c.step, 'X-File-Name': c.step + '.jpg'})).status, 201);
+  for (const s of ['montage', 'dc_done', 'ac_done']) assert.equal((await api(path + '/status', 'POST', {status: s})).status, 200, s);
+  assert.equal((await api(path + '/status', 'POST', {status: 'accepted'})).json.error, 'signature');
+  assert.equal((await api(path + '/time', 'POST', {date: '2026-12-08', kind: 'work', minutes: 480, people: 3})).status, 201);
+  assert.equal((await api(path + '/time', 'POST', {date: '2026-12-08', kind: 'break', minutes: 30, people: 3})).status, 201);
+  const sig = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  assert.equal((await api(path + '/acceptance', 'PUT', {signer: 'Herr Müller', place: 'Leipzig', defects: '', signature: sig})).status, 200);
+  const full = (await api(path)).json;
+  assert.equal(full.status, 'accepted');
+  assert.equal(full.photoList.length, checklist.length);
+  assert.equal(full.totals.personHours, 24);
+  assert.equal(full.acceptance.signer, 'Herr Müller');
+  const photo = await api(path + '/photos/' + full.photoList[0].id);
+  assert.equal(photo.res.headers.get('content-type'), 'image/jpeg');
+  const list = (await api(company + '/pv')).json;
+  assert.equal(list[0].accepted, true);
+  assert.equal(list[0].photoSteps, checklist.length);
+  assert.equal((await api(path, 'DELETE')).status, 200);
+  console.log('Passed PV integration: isolation, numbering, photo gates, status flow, time totals, signed Abnahme, photo download, delete.');
+} finally { app.close(); await pool.end(); }
