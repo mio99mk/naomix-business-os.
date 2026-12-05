@@ -10,6 +10,7 @@ import {pv} from './pv.mjs';
 import {billing} from './billing.mjs';
 import {partners} from './partners.mjs';
 import {importRoutes} from './import-journey.mjs';
+import {calFeed} from './journey-push.mjs';
 import {fokus} from './fokus.mjs';
 import {isJourneyAsset, servePage, serveAsset, servePrivateDoc, transferJourney} from './journey.mjs';
 import {summarize} from '../lib/status.mjs';
@@ -81,6 +82,11 @@ export function createApp({pool, origin, distDir, trustProxy = false, identity =
     if (path === '/app' || path === '/app/') { redirect(res, '/pv.html'); return true; }
     if (path === '/login' || path === '/login/' || path === '/login/index.php') { redirect(res, '/workspace.html?to=journey'); return true; }
     if (isJourneyAsset(path) && ['GET', 'HEAD'].includes(method)) { if (await serveAsset(path, res)) return true; send(404, {error: 'Not found'}); return true; }
+    if (path === '/fokus/cal.php' && method === 'GET') { // private calendar feed: the secret key is the access control
+      const body = await calFeed(pool, url.searchParams.get('k'), origin);
+      if (!body) { send(404, {error: 'Not found'}); return true; }
+      res.statusCode = 200; res.setHeader('Content-Type', 'text/calendar; charset=utf-8'); res.setHeader('Cache-Control', 'no-store'); res.end(body); return true;
+    }
     const legacy = ['/journey/', '/journey/index.php', '/journey/doc.php', '/fokus/api.php', '/login/api.php', '/lernen/api.php'];
     if (!legacy.includes(path)) return false;
     if (method !== 'GET' && method !== 'HEAD' && req.headers.origin && req.headers.origin !== origin) { send(403, {error: 'Origin rejected'}); return true; }
@@ -88,7 +94,7 @@ export function createApp({pool, origin, distDir, trustProxy = false, identity =
     if (path === '/journey/' || path === '/journey/index.php') { if (!user) redirect(res, '/workspace.html?to=journey'); else await servePage(res); return true; }
     if (!user) { send(401, {error: 'Најави се'}); return true; }
     if (path === '/journey/doc.php') { if (!(await servePrivateDoc(url, res))) send(404, {error: 'Not found'}); return true; }
-    if (path === '/fokus/api.php') { await fokus({req, res, url, method, userId: user.userId, userName: user.email.split('@')[0], pool}); return true; }
+    if (path === '/fokus/api.php') { await fokus({req, res, url, method, userId: user.userId, userName: user.email.split('@')[0], pool, origin}); return true; }
     if (path === '/login/api.php') {
       const a = url.searchParams.get('a');
       if (a === 'logout' && method === 'POST') {

@@ -125,3 +125,9 @@ The owner renamed the repository to `mio99mk/naomix-business-os`. naomix.pro now
 - `server/journey-ext.mjs` ports `a=ics` (secret Google Calendar iCal address per user in `j_kv`, only `https://calendar.google.com/calendar/ical/…ics` accepted, 15-minute cache, `fresh=1`, work words filter, Berlin time incl. DST, weekly/daily repeats with BYDAY/UNTIL/COUNT, EXDATE, cancelled overrides, ±120 days) and `a=company` (RPO by IČO or name, VIES by VAT number).
 - ClickUp postponed by the owner; marked blocked in the map.
 - Evidence: `tests/journey-ext.test.mjs` (parser and expansion), journey integration with fake Google/RPO/VIES responses (URL allow-list, cache, refresh, field mapping); npm test, 6/6 integration suites, build.
+
+## Iteration 2026-12-05 (j): reminders and push on naomix.pro (V0.14)
+- `server/journey-push.mjs` ports `remind`, `push_sub`, `push_next`, the reminder list (Sara 09:05/12:05/19:30, evening list, habit times, learning plan, open tasks 18:15) and `cal.php` (private calendar with alarms; key = `<user>.<hmac>`, timing-safe check). Push carries no payload; VAPID ES256 key per user in `j_kv` (the transferred naomix.eu key is reused when valid). `server/app.mjs` runs `pushTick` every minute: what became due in the last 20 minutes, once per day per key, evening items already ticked are skipped, 404/410 subscriptions dropped.
+- The transfer no longer copies naomix.eu's push subscriptions and send logs (they would double every reminder); migration 008 removes the ones the first live transfer copied. The phone must enable reminders again inside naomix.pro/journey.
+- iCal work days: built, not connected by the owner's choice.
+- Evidence: journey integration verifies the VAPID JWT signature with the published key, no payload, once-only sending, gone subscription removal, calendar feed lines and wrong key 404; npm test, 6/6 integration suites, build.
