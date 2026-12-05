@@ -4,8 +4,7 @@
 import {existsSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
-
-const dataDir = () => process.env.JOURNEY_DATA_DIR || join(homedir(), 'naomix-lernen-data');
+import {journeyDataDir as dataDir} from './paths.mjs';
 
 async function open(file) {
   let DatabaseSync;
