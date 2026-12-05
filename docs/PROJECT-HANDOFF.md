@@ -163,3 +163,9 @@ The owner renamed the repository to `mio99mk/naomix-business-os`. naomix.pro now
 - Migration 011 `strategy_items`. `server/insights.mjs`: `GET /workspaces/:ws/kpi`, `GET/POST/PUT/DELETE /workspaces/:ws/strategy` (owner only, versions).
 - Pages `kpi.html` (tiles, alerts, SVG bar charts that size to their box, "no data yet" when empty) and `strategy.html` (risks, opportunities, decisions, plans, SWOT with live score previews); shared `web/common.mjs`; links in the workspace toolbar. Journey already covers reflection, decision journal, social-skills practice and rituals; the map now says so.
 - Evidence: `tests/kpi.test.mjs`, `tests/strategy.test.mjs`, `tests/integration/insights.mjs`; Playwright 390 and 1440 (a 'null' text and crowded labels found and fixed).
+
+## Iteration 2026-12-05 (o): finance tools and ECB rates (V0.19)
+- `lib/finance.mjs`: conversion through EUR, budgets against ledger expenses by keywords (other currencies converted), debt payoff and avalanche order, reserves, contract cancel-by with automatic renewal, break-even (kWp/month), three scenarios, validation.
+- Migration 012 `finance_items`, `fx_rates`. `server/finance.mjs`: `GET /api/v1/fx` (ECB daily XML, stored, asked at most every 6 h when older than today), `GET/POST/PUT/DELETE /workspaces/:ws/finance` (owner, versions). Contract cancel-by dates feed the KPI alerts.
+- Page `finance.html` (budgets with month picker, debts, reserves, contracts, break-even, scenarios, converter), linked from the workspace.
+- Evidence: `tests/finance.test.mjs`, `tests/integration/finance.mjs` (fake ECB), Playwright 390/1440.

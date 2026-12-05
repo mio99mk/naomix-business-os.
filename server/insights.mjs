@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {totals} from '../lib/billing.mjs';
 import {alerts, monthlyInvoicing, weeklyHours, addDays} from '../lib/kpi.mjs';
 import {KINDS, evaluate, planProgress, validItem} from '../lib/strategy.mjs';
+import {cancelBy} from '../lib/finance.mjs';
 
 const route = /^\/api\/v1\/workspaces\/([^/]+)\/(kpi|strategy)(?:\/([^/]+))?$/;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -28,6 +29,7 @@ export async function insights({path, method, userId, pool, body, send, query}) 
     const evidence = (await pool.query("SELECT e.type, DATE_FORMAT(e.valid_until,'%Y-%m-%d') AS valid_until, p.name AS partner FROM partner_evidence e JOIN partners p ON p.workspace_id=e.workspace_id AND p.id=e.partner_id WHERE e.workspace_id=? AND e.valid_until IS NOT NULL", [ws])).rows;
     const records = (await pool.query("SELECT title, status, DATE_FORMAT(end_date,'%Y-%m-%d') AS end_date FROM records WHERE workspace_id=? AND end_date IS NOT NULL", [ws])).rows;
     const risks = (await pool.query("SELECT title, data, DATE_FORMAT(review_date,'%Y-%m-%d') AS review FROM strategy_items WHERE workspace_id=? AND kind='risk' AND review_date IS NOT NULL", [ws])).rows.filter(r => JSON.parse(r.data).status !== 'closed');
+    const contracts = (await pool.query("SELECT title, data FROM finance_items WHERE workspace_id=? AND kind='contract'", [ws])).rows.map(r => ({title: r.title, ...cancelBy(JSON.parse(r.data), t)}));
     const active = orders.filter(o => !['accepted', 'cancelled'].includes(o.status));
     const weeks = weeklyHours(time, t, 8);
     const open = invoices.filter(i => i.status === 'sent');
@@ -46,7 +48,7 @@ export async function insights({path, method, userId, pool, body, send, query}) 
       },
       ordersByStatus: ['planned', 'montage', 'dc_done', 'ac_done', 'accepted'].map(s => ({status: s, count: orders.filter(o => o.status === s).length})),
       weeks, months: monthlyInvoicing(invoices, t, 6),
-      alerts: alerts({invoices, orders, evidence, records, risks, today: t, horizon: 21})
+      alerts: alerts({invoices, orders, evidence, records, risks, contracts, today: t, horizon: 21})
     });
   }
 

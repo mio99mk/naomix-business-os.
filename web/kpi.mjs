@@ -1,7 +1,7 @@
 // NAOMIX PRO · KPI и рокови: what the numbers say now and everything due in the next three weeks.
 import {$, el, api, toast, workspaceOf, eur, bars} from './common.mjs';
 const statusNames = {planned: 'План', montage: 'Монтажа', dc_done: 'DC', ac_done: 'AC', accepted: 'Готово'};
-const kindIcon = {invoice: '€', pv: '☀', partner: '🪪', record: '📌', risk: '⚠'};
+const kindIcon = {invoice: '€', pv: '☀', partner: '🪪', record: '📌', risk: '⚠', contract: '📄'};
 let ws;
 async function show() {
   const view = $('view');
