@@ -6,6 +6,8 @@ import {createReadStream, createWriteStream} from 'node:fs';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
 import {checkDrill, compareText, nextReview, habitStreak, readingQuota} from '../lib/training.mjs';
+import {EXAM_MINUTES, gradeItem, gradeExam, pickExam, publicItem, rng, PARTS} from '../lib/exam.mjs';
+import {importLernenProgress} from './import-lernen-progress.mjs';
 
 const load = name => readFile(new URL('../content/' + name, import.meta.url), 'utf8').then(JSON.parse);
 const vocabBase = await load('german/vocab.json');
@@ -20,14 +22,7 @@ const course = async id => {
   if (!courseCache.has(id)) courseCache.set(id, await load(`german/courses/${id}.json`));
   return courseCache.get(id);
 };
-const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim();
-// Server-side checking where the answer is known; match and sort are graded by the page.
-function gradeItem(item, answer, ok) {
-  if (item.k === 'mc' || item.k === 'tf') return norm(answer) === norm(item.o[0]);
-  if (item.k === 'gap') return item.a.some(a => norm(a) === norm(answer));
-  if (item.k === 'ord') return norm(item.a[0]) === norm(answer);
-  return ok === true;
-}
+// Answer checking is shared with the exams (lib/exam.mjs).
 const booksDir = process.env.BOOKS_DIR || join(homedir(), 'naomix-pro-data', 'books');
 const bookLimit = 100 * 1024 * 1024;
 
@@ -101,6 +96,53 @@ export async function training({path, method, req, res, userId, pool, body, send
     }
   }
   if (route[0] === 'grammar' && method === 'GET') return reply(200, grammar);
+
+  // ---------- Exams (Goethe style) and the Lernen progress transfer ----------
+  if (route[0] === 'exams') {
+    if (route.length === 1 && method === 'GET') {
+      const rows = (await pool.query('SELECT id, course, upto, started_at, submitted_at, score, total, percent, passed, late FROM exams WHERE user_id=? ORDER BY started_at DESC LIMIT 30', [userId])).rows;
+      return reply(200, rows.map(r => ({id: r.id, course: r.course, upto: r.upto, started: r.started_at, submitted: r.submitted_at, score: r.score, total: r.total, percent: r.percent, passed: r.passed == null ? null : !!r.passed, late: !!r.late})));
+    }
+    if (route.length === 1 && method === 'POST') {
+      const input = await body();
+      const c = await course(String(input?.course || ''));
+      if (!c) return reply(404, {error: 'Курсот не постои'});
+      const upto = typeof input.upto === 'string' ? input.upto : '';
+      const seed = (Math.random() * 2 ** 32) >>> 0, rand = rng(seed);
+      const parts = pickExam(c, upto, rand);
+      if (!parts) return reply(422, {error: 'Нема доволно вежби за испит'});
+      const id = randomUUID(), started = Date.now(), deadline = started + EXAM_MINUTES * 60000;
+      await pool.query('INSERT INTO exams(id,user_id,course,upto,parts,started_at,deadline) VALUES(?,?,?,?,?,?,?)', [id, userId, c.id, upto, JSON.stringify(parts), new Date(started), new Date(deadline)]);
+      const items = new Map(c.lessons.flatMap(l => l.items.map(i => [i.id, {item: i, texts: l.texts || {}}])));
+      return reply(201, {id, course: {id: c.id, short: c.short}, minutes: EXAM_MINUTES, deadline: new Date(deadline).toISOString(),
+        parts: parts.map(p => ({...PARTS.find(x => x.id === p.id), questions: p.items.map(i => publicItem(items.get(i).item, rand, items.get(i).texts))}))});
+    }
+    const exam = (await pool.query('SELECT * FROM exams WHERE id=? AND user_id=?', [route[1] || '', userId])).rows[0];
+    if (!exam) return reply(404, {error: 'Испитот не постои'});
+    if (route.length === 2 && method === 'GET') return reply(200, {id: exam.id, course: exam.course, submitted: exam.submitted_at, result: exam.result ? JSON.parse(exam.result) : null});
+    if (route[2] === 'submit' && method === 'POST') {
+      if (exam.submitted_at) return reply(409, {error: 'Испитот е веќе предаден', result: JSON.parse(exam.result)});
+      const input = await body();
+      const c = await course(exam.course);
+      const items = new Map(c.lessons.flatMap(l => l.items.map(i => [i.id, i])));
+      const parts = JSON.parse(exam.parts), now = Date.now();
+      const result = gradeExam(parts, items, input?.answers || {}, {startedAt: new Date(exam.started_at).getTime(), deadline: new Date(exam.deadline).getTime(), submittedAt: now});
+      const done = await pool.query('UPDATE exams SET submitted_at=?, score=?, total=?, percent=?, passed=?, late=?, result=? WHERE id=? AND submitted_at IS NULL',
+        [new Date(now), result.score, result.total, result.percent, result.passed ? 1 : 0, result.late ? 1 : 0, JSON.stringify(result), exam.id]);
+      if (!done.rowCount) return reply(409, {error: 'Испитот е веќе предаден'});
+      await pool.query("INSERT INTO study_log(user_id,source,course,lesson,mode,score,total,secs,at) VALUES(?,'pro',?,?,'exam',?,?,?,?)", [userId, exam.course, exam.upto, result.score, result.total, result.secs, new Date(now)]);
+      return reply(200, result);
+    }
+    return reply(405, {error: 'Method not allowed'});
+  }
+  if (route[0] === 'lernen-import' && method === 'POST') {
+    const input = await body();
+    if (input?.confirm !== true) return reply(422, {error: 'confirm required'});
+    const index = new Map();
+    for (const ci of courseIndex) { const c = await course(ci.id); for (const l of c.lessons) for (const i of l.items) index.set(i.id, {course: c.id, lesson: l.id}); }
+    try { return reply(200, {ok: true, counts: await importLernenProgress(pool, userId, index, new Set(courseIndex.map(c => c.id)))}); }
+    catch (e) { if (e.status) return reply(e.status, {error: e.message}); throw e; }
+  }
 
   // ---------- Lernen courses ----------
   if (route[0] === 'courses') {

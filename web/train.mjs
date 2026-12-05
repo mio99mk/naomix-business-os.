@@ -134,7 +134,7 @@ function drill(area, items, target) {
     const form = el('form', {class: 'stack'}, field('Германски', deInput), field('Превод', mkInput), el('button', {class: 'btn', text: review ? 'Провери (повторување)' : `Запиши (${reps + 1}/${target})`}), out);
     const card = el('div', {class: 'card stack'},
       el('div', {class: 'row between'}, el('span', {class: 'eyebrow', text: `${item.level} · ${typeNames[item.type] || item.type} · ${index + 1}/${items.length}`}), el('button', {class: 'ghost btn', style: 'min-height:34px;padding:4px 10px', onclick: () => { index++; show(); }, text: 'Прескокни'})),
-      visible ? el('div', {}, el('div', {class: 'word ' + article, lang: 'de', text: item.de}), el('p', {class: 'muted', text: item.mk})) : el('div', {}, el('div', {class: 'word', text: item.mk}), el('p', {class: 'muted', text: review ? 'Повторување: напиши го германскиот збор од меморија.' : 'Од меморија: напиши го германскиот збор.'})),
+      visible ? el('div', {}, el('div', {class: 'row', style: 'gap:8px'}, el('div', {class: 'word ' + article, lang: 'de', text: item.de}), sayBtn(item.de)), el('p', {class: 'muted', text: item.mk})) : el('div', {}, el('div', {class: 'word', text: item.mk}), el('p', {class: 'muted', text: review ? 'Повторување: напиши го германскиот збор од меморија.' : 'Од меморија: напиши го германскиот збор.'})),
       item.verb && visible ? verbTable(item.verb) : null,
       item.explanation_de ? el('p', {class: 'small', lang: 'de', text: '🇩🇪 ' + item.explanation_de}) : null,
       review ? null : pips, form,
@@ -154,7 +154,7 @@ function drill(area, items, target) {
           show(); toast(`${r.progress.reps}/${target}`);
         } else {
           const reason = r.hint === 'case' ? 'Внимавај на големите и малите букви.' : !r.deOk ? 'Германскиот не е точен.' : 'Преводот не е точен.';
-          out.replaceChildren(el('div', {class: 'feedback bad'}, reason + ' Точно: ', el('span', {lang: 'de', text: r.expected.de}), ' — ' + r.expected.mk));
+          out.replaceChildren(el('div', {class: 'feedback bad'}, reason + ' Точно: ', el('span', {lang: 'de', text: r.expected.de}), ' ', sayBtn(r.expected.de), ' — ' + r.expected.mk));
           button.disabled = false; deInput.select();
         }
       } catch (err) { out.replaceChildren(el('div', {class: 'feedback bad', text: err.message})); button.disabled = false; }
@@ -451,7 +451,7 @@ async function viewCourses(view) {
   const courses = await api('courses');
   if (courseOpen) {
     const c = courses.find(x => x.id === courseOpen);
-    view.replaceChildren(el('button', {class: 'btn ghost', onclick: () => { courseOpen = null; go('courses'); }, text: '← Курсеви'}), el('p', {class: 'eyebrow', style: 'margin-top:14px', text: c.title}), el('h1', {text: c.short}),
+    view.replaceChildren(el('button', {class: 'btn ghost', onclick: () => { courseOpen = null; go('courses'); }, text: '← Курсеви'}), el('p', {class: 'eyebrow', style: 'margin-top:14px', text: c.title}), el('h1', {text: c.short}), await examPanel(c),
       ...c.lessons.map(l => el('div', {class: 'card order', role: 'button', tabindex: 0, onclick: () => openLesson(view, c.id, l.id), onkeydown: e => e.key === 'Enter' && openLesson(view, c.id, l.id)},
         el('div', {class: 'row between'}, el('b', {text: l.title}), el('span', {class: 'small muted', text: l.level})), l.sub ? el('span', {class: 'small muted', lang: 'de', text: l.sub}) : null,
         bar(l.learned, l.items), el('span', {class: 'small muted', text: `${l.learned}/${l.items} вежби научени · ${l.vocab} зборови`}))));
@@ -459,7 +459,8 @@ async function viewCourses(view) {
   }
   const total = courses.reduce((a, c) => a + c.lessons.reduce((b, l) => b + l.items, 0), 0), learned = courses.reduce((a, c) => a + c.lessons.reduce((b, l) => b + l.learned, 0), 0);
   view.replaceChildren(el('p', {class: 'eyebrow', text: 'NAOMIX Lernen · пренесено'}), el('h1', {text: 'Курсеви'}),
-    el('div', {class: 'card'}, el('div', {class: 'row between'}, el('b', {text: `${learned}/${total} вежби научени`}), el('span', {class: 'small muted', text: 'научено = 2 пати точно по ред'})), bar(learned, total)),
+    el('div', {class: 'card'}, el('div', {class: 'row between'}, el('b', {text: `${learned}/${total} вежби научени`}), el('span', {class: 'small muted', text: 'научено = 2 пати точно по ред'})), bar(learned, total),
+      el('div', {class: 'row', style: 'margin-top:10px'}, el('button', {class: 'btn ghost', id: 'lernen-import', onclick: e => lernenImport(e.currentTarget), text: 'Пренеси напредок од naomix.eu Lernen'}), el('span', {class: 'small muted', text: 'Испит: отвори курс'}))),
     el('div', {class: 'grid'}, ...courses.map(c => {
       const t = c.lessons.reduce((a, l) => a + l.items, 0), d = c.lessons.reduce((a, l) => a + l.learned, 0);
       return el('div', {class: 'card order', role: 'button', tabindex: 0, onclick: () => { courseOpen = c.id; go('courses'); }, onkeydown: e => e.key === 'Enter' && (courseOpen = c.id, go('courses'))},
@@ -475,8 +476,8 @@ async function openLesson(view, courseId, lessonId) {
       L.vocabIds.length ? el('button', {class: 'btn ghost', onclick: () => { filters.ids = L.vocabIds.join(','); filters.idsLabel = L.title; filters.status = 'new'; filters.level = ''; filters.type = ''; go('german'); }, text: `Зборови 10× (${L.vocabIds.length})`}) : null),
     bar(L.items.length - open.length, L.items.length),
     ...L.notes.map(([h, rows]) => el('details', {class: 'card grammar', open: true}, el('summary', {text: h}), el('ul', {style: 'margin:10px 0 0;padding-left:18px;display:grid;gap:4px'}, ...rows.map(r => el('li', {text: r}))))),
-    ...Object.entries(L.texts || {}).map(([k, t]) => el('div', {class: 'card'}, el('p', {class: 'eyebrow', text: 'Текст · ' + k}), el('p', {lang: 'de', style: 'line-height:1.7', text: t}))),
-    L.vocab.length ? el('details', {class: 'card'}, el('summary', {text: `Речник (${L.vocab.length})`}), el('dl', {class: 'verbtable', style: 'margin-top:10px'}, ...L.vocab.flatMap(v => [el('dt', {lang: 'de', style: 'color:var(--ink)', text: v.de}), el('dd', {class: 'muted', style: 'font-weight:400', text: v.mk})]))) : null);
+    ...Object.entries(L.texts || {}).map(([k, t]) => el('div', {class: 'card'}, el('div', {class: 'row between'}, el('p', {class: 'eyebrow', text: 'Текст · ' + k}), sayBtn(t)), el('p', {lang: 'de', style: 'line-height:1.7', text: t}))),
+    L.vocab.length ? el('details', {class: 'card'}, el('summary', {text: `Речник (${L.vocab.length})`}), el('dl', {class: 'verbtable', style: 'margin-top:10px'}, ...L.vocab.flatMap(v => [el('dt', {lang: 'de', style: 'color:var(--ink)'}, v.de, ' ', sayBtn(v.de)), el('dd', {class: 'muted', style: 'font-weight:400', text: v.mk})]))) : null);
 }
 function practice(view, L) {
   const p = L.progress;
@@ -502,12 +503,12 @@ function practice(view, L) {
     const out = el('div', {'aria-live': 'polite'});
     const card = el('div', {class: 'card stack'}, el('div', {class: 'row between'}, el('span', {class: 'eyebrow', text: `${kindNames[it.k]} · ${index + 1}/${queue.length}`}), el('button', {class: 'btn ghost', style: 'min-height:34px;padding:4px 10px', onclick: () => { index++; next(); }, text: 'Прескокни'})),
       it.t && L.texts?.[it.t] ? el('p', {class: 'small', lang: 'de', style: 'line-height:1.6;border-left:3px solid var(--line);padding-left:10px', text: L.texts[it.t]}) : null,
-      el('h2', {lang: /^Што|^На германски|^Поврзи|^Повлечи|^Избери/.test(it.q) ? 'mk' : 'de', text: it.k === 'ord' ? (it.mk || 'Состави ја реченицата') : it.k === 'sort' ? 'Избери го членот за секој збор: ' + it.o.join(', ') : it.q}));
+      el('div', {class: 'row', style: 'gap:6px;align-items:flex-start'}, el('h2', {style: 'margin:0', lang: /^Што|^На германски|^Поврзи|^Повлечи|^Избери/.test(it.q) ? 'mk' : 'de', text: it.k === 'ord' ? (it.mk || 'Состави ја реченицата') : it.k === 'sort' ? 'Избери го членот за секој збор: ' + it.o.join(', ') : it.q}), /^Што|^На германски|^Поврзи|^Повлечи|^Избери/.test(it.q) || it.k === 'ord' || it.k === 'sort' ? null : sayBtn(it.q)));
     const send = async (answer, ok) => {
       const r = await api(`courses/${L.course.id}/${L.id}/answer`, 'POST', answer != null ? {item: it.id, answer} : {item: it.id, ok});
       if (r.ok) { right++; haptic(); }
       p[it.id] = r.progress;
-      out.replaceChildren(el('div', {class: 'feedback ' + (r.ok ? 'ok' : 'bad')}, r.ok ? (r.progress.learned ? 'Точно ✓ · научено' : 'Точно ✓') : 'Не е точно.', r.expected ? el('div', {lang: 'de', text: 'Точно: ' + r.expected}) : null),
+      out.replaceChildren(el('div', {class: 'feedback ' + (r.ok ? 'ok' : 'bad')}, r.ok ? (r.progress.learned ? 'Точно ✓ · научено' : 'Точно ✓') : 'Не е точно.', r.expected ? el('div', {class: 'row', style: 'gap:6px'}, el('span', {lang: 'de', text: 'Точно: ' + r.expected}), sayBtn(r.expected)) : null),
         it.tr ? el('p', {class: 'small muted', text: it.tr}) : null, it.n ? el('p', {class: 'small', text: '💡 ' + it.n}) : null,
         el('button', {class: 'btn', onclick: () => { index++; next(); }, text: index + 1 < queue.length ? 'Следна →' : 'Заврши'}));
       for (const b of card.querySelectorAll('.opt')) b.disabled = true;
@@ -561,4 +562,109 @@ function practice(view, L) {
     view.replaceChildren(el('button', {class: 'btn ghost', onclick: () => openLesson(view, L.course.id, L.id), text: '← ' + L.title}), bar(index, queue.length), card);
   };
   next();
+}
+
+// ---------------------------------------------------------------- Изговор (Web Speech API, германски глас на уредот)
+const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window;
+let deVoice = null, slowNext = false;
+const pickVoice = () => { const v = speechSynthesis.getVoices(); deVoice = v.find(x => /^de[-_]DE/i.test(x.lang)) || v.find(x => /^de/i.test(x.lang)) || null; };
+if (canSpeak) { pickVoice(); speechSynthesis.addEventListener?.('voiceschanged', pickVoice); }
+function speak(text) {
+  if (!canSpeak || !text) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(String(text).replace(/\s*\(.*?\)\s*/g, ' '));
+  u.lang = 'de-DE'; if (deVoice) u.voice = deVoice;
+  u.rate = slowNext ? 0.55 : 0.9; slowNext = !slowNext; // второ притискање: побавно
+  speechSynthesis.speak(u);
+}
+function sayBtn(text) {
+  if (!canSpeak || !text) return null;
+  return el('button', {type: 'button', class: 'say', 'aria-label': 'Слушај: ' + text, title: 'Слушај (уште еднаш = побавно)', onclick: e => { e.preventDefault(); e.stopPropagation(); speak(text); }, text: '🔊'});
+}
+
+// ---------------------------------------------------------------- Испит (Goethe стил) и пренос од Lernen
+const fmtTime = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+async function examPanel(c) {
+  const history = (await api('exams')).filter(h => h.course === c.id).slice(0, 5);
+  const upto = el('select', {'aria-label': 'До лекција'}, el('option', {value: '', text: 'Целиот курс'}), ...c.lessons.map(l => el('option', {value: l.id, text: 'До: ' + l.title})));
+  return el('div', {class: 'card stack', id: 'exam-card'},
+    el('div', {class: 'row between'}, el('b', {text: 'Испит во Goethe стил'}), el('span', {class: 'small muted', text: '30 мин · 3 дела · положено од 60 %'})),
+    el('p', {class: 'small muted', text: 'Читање и разбирање (12), Пишување (8), Реченици (5). Одговорите се гледаат дури по предавањето.'}),
+    el('div', {class: 'row'}, upto, el('button', {class: 'btn', onclick: async e => { e.target.disabled = true; try { exam(document.querySelector('main'), await api('exams', 'POST', {course: c.id, upto: upto.value})); } catch (err) { toast(err.message); e.target.disabled = false; } }, text: 'Почни испит'})),
+    history.length ? el('div', {class: 'stack', style: 'gap:6px'}, el('span', {class: 'eyebrow', text: 'Претходни испити'}),
+      ...history.map(h => el('div', {class: 'row between small'}, el('span', {text: new Date(h.started).toLocaleDateString('mk-MK') + (h.upto ? ' · до ' + h.upto : '')}),
+        el('b', {style: h.passed ? 'color:var(--lime-text,var(--lime))' : '', text: h.percent == null ? 'непредаден' : `${h.percent} % · ${h.passed ? 'положено' : h.late ? 'истечено време' : 'не е положено'}`})))) : null);
+}
+function exam(view, E) {
+  const answers = {}, deadline = new Date(E.deadline).getTime();
+  const timer = el('div', {class: 'timer', 'aria-live': 'off'});
+  let finished = false;
+  const tick = () => {
+    if (finished || !document.body.contains(timer)) return;
+    const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+    timer.textContent = fmtTime(left); timer.style.color = left < 300 ? 'var(--red)' : '';
+    if (left === 0) return submit(true);
+    setTimeout(tick, 1000);
+  };
+  const question = (q, n) => {
+    const box = el('div', {class: 'card stack', id: 'q-' + q.id},
+      el('span', {class: 'eyebrow', text: `${n}. ${kindNames[q.k] || ''}`}),
+      q.text ? el('p', {class: 'small', lang: 'de', style: 'line-height:1.6;border-left:3px solid var(--line);padding-left:10px', text: q.text}) : null,
+      el('div', {class: 'row', style: 'gap:6px;align-items:flex-start'}, el('h2', {style: 'margin:0', lang: /^Што|^На германски|^Избери|^Состави|^Реченица/.test(q.q) ? 'mk' : 'de', text: q.q}), /^Што|^На германски/.test(q.q) || q.k === 'ord' ? null : sayBtn(q.q)));
+    if (q.k === 'mc' || q.k === 'tf') {
+      const opts = el('div', {class: 'stack', style: 'gap:8px'}, ...q.o.map(o => el('button', {type: 'button', class: 'btn ghost opt', style: 'justify-content:flex-start;text-align:left', 'aria-pressed': 'false', onclick: e => {
+        answers[q.id] = o; for (const b of opts.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); for (const b of opts.children) b.style.borderColor = b === e.currentTarget ? 'var(--lime)' : '';
+      }, text: o})));
+      box.append(opts);
+    } else if (q.k === 'gap') {
+      box.append(el('input', {autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', lang: 'de', placeholder: 'Напиши на германски', oninput: e => { answers[q.id] = e.target.value; }}));
+    } else if (q.k === 'ord') {
+      const order = [], built = el('div', {class: 'chips', style: 'flex-wrap:wrap;min-height:44px;border:1px dashed var(--line);border-radius:12px;padding:8px'}), pool = el('div', {class: 'chips', style: 'flex-wrap:wrap'});
+      const draw = () => {
+        built.replaceChildren(...order.map((w, k) => el('button', {class: 'chip', type: 'button', lang: 'de', onclick: () => { order.splice(k, 1); draw(); }, text: q.words[w]})));
+        pool.replaceChildren(...q.words.map((w, i) => order.includes(i) ? null : el('button', {class: 'chip', type: 'button', lang: 'de', onclick: () => { order.push(i); draw(); }, text: w})).filter(Boolean));
+        answers[q.id] = order.map(i => q.words[i]).join(' ');
+      };
+      draw(); box.append(built, pool);
+    }
+    return box;
+  };
+  const submit = async auto => {
+    if (finished) return;
+    const all = E.parts.flatMap(p => p.questions), empty = all.filter(q => !answers[q.id]).length;
+    if (!auto && empty && !confirm(`Без одговор: ${empty}. Да го предадам испитот?`)) return;
+    finished = true;
+    try { examResult(view, E, await api(`exams/${E.id}/submit`, 'POST', {answers})); } catch (err) { finished = false; toast(err.message); }
+  };
+  let n = 0;
+  view.replaceChildren(
+    el('div', {class: 'card row between', style: 'position:sticky;top:0;z-index:3'}, el('div', {}, el('p', {class: 'eyebrow', style: 'margin:0', text: 'Испит · ' + E.course.short}), el('span', {class: 'small muted', text: 'Време до крај'})), timer),
+    ...E.parts.filter(p => p.questions.length).flatMap(p => [el('h2', {style: 'margin-top:18px', text: `${p.title} · ${p.de}`}), ...p.questions.map(q => question(q, ++n))]),
+    el('button', {class: 'btn', style: 'width:100%;margin-top:12px', onclick: () => submit(false), text: 'Предај го испитот'}));
+  tick();
+  window.scrollTo({top: 0});
+}
+function examResult(view, E, R) {
+  view.replaceChildren(
+    el('button', {class: 'btn ghost', onclick: () => go('courses'), text: '← ' + E.course.short}),
+    el('div', {class: 'card celebrate stack', style: 'margin-top:12px'},
+      el('p', {class: 'eyebrow', text: R.late ? 'Времето истече' : 'Резултат'}),
+      el('div', {class: 'row between'}, el('span', {class: 'timer', text: R.percent + ' %'}), el('b', {style: R.passed ? 'color:var(--lime-text,var(--lime))' : 'color:var(--red)', text: R.passed ? 'Положено ✓' : 'Не е положено'})),
+      el('p', {class: 'muted', lang: 'de', text: `${R.score}/${R.total} Punkte · ${R.grade}`}), bar(R.score, R.total),
+      ...R.parts.map(p => el('div', {class: 'stack', style: 'gap:4px'}, el('div', {class: 'row between small'}, el('span', {text: `${p.title} · ${p.de}`}), el('b', {text: `${p.score}/${p.total}`})), bar(p.score, p.total)))),
+    R.wrong.length ? el('div', {class: 'card stack'}, el('b', {text: `За повторување (${R.wrong.length})`}),
+      ...R.wrong.map(w => el('div', {class: 'stack', style: 'gap:2px;border-top:1px solid var(--line);padding-top:8px'}, el('span', {class: 'small muted', text: w.q}),
+        w.given ? el('span', {class: 'small', lang: 'de', style: 'color:var(--red)', text: 'Твој одговор: ' + w.given}) : el('span', {class: 'small muted', text: 'Без одговор'}),
+        el('div', {class: 'row', style: 'gap:6px'}, el('b', {lang: 'de', text: 'Точно: ' + w.expected}), sayBtn(w.expected))))) : null,
+    el('div', {class: 'row'}, el('button', {class: 'btn', onclick: () => { courseOpen = E.course.id; go('courses'); }, text: 'Нов испит'})));
+  window.scrollTo({top: 0});
+}
+async function lernenImport(btn) {
+  if (!confirm('Да го пренесам твојот напредок од naomix.eu Lernen (научени вежби, резултати по лекција, историја)? Може повторно, не се дуплира.')) return;
+  btn.disabled = true;
+  try {
+    const r = await api('lernen-import', 'POST', {confirm: true});
+    toast(`Пренесено: ${r.counts.items} вежби (${r.counts.learned} научени), ${r.counts.lessons} лекции, ${r.counts.log} записи`);
+    go('courses');
+  } catch (e) { toast(e.message); btn.disabled = false; }
 }
