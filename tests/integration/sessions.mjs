@@ -35,5 +35,20 @@ try {
   assert.equal((await api(laptop, 'sessions')).json.length, 1);
   assert.equal((await api(foreign, 'sessions')).json.length, 1, 'other user untouched');
   assert.equal((await api('', 'sessions')).status, 401);
-  console.log('Passed sessions integration: device labels, own sessions only, end one, end all others, current kept, other users untouched.');
+  // Failed logins: counted in the database per account; 10 in 15 minutes lock the account, other accounts unaffected
+  const tryLogin = async (id, pass) => (await fetch(base + '/api/v1/login', {method: 'POST', headers: {Origin: origin, 'Content-Type': 'application/json'}, body: JSON.stringify({username: id + '@example.invalid', password: pass})})).status;
+  await pool.query('DELETE FROM login_failures');
+  const victim = randomUUID();
+  await pool.query('INSERT INTO users(id,email,password_hash) VALUES(?,?,?)', [victim, victim + '@example.invalid', await hashPassword('sessions-test-pass-3')]);
+  for (let i = 0; i < 5; i++) assert.equal(await tryLogin(victim, 'wrong-password-123'), 401);
+  assert.equal(await tryLogin(victim, 'sessions-test-pass-3'), 200, 'success clears the account counter');
+  assert.equal(Number((await pool.query('SELECT COUNT(*) AS n FROM login_failures')).rows[0].n), 0);
+  const fails = [];
+  for (let i = 0; i < 10; i++) fails.push(await tryLogin(victim, 'wrong-password-123'));
+  assert.deepEqual(fails, Array(10).fill(401));
+  assert.equal(await tryLogin(victim, 'sessions-test-pass-3'), 429, 'locked even with the right password');
+  assert.equal(await tryLogin(other, 'sessions-test-pass-2'), 200, 'other accounts unaffected');
+  await pool.query("UPDATE login_failures SET at = at - INTERVAL 16 MINUTE");
+  assert.equal(await tryLogin(victim, 'sessions-test-pass-3'), 200, 'unlocked after 15 minutes');
+  console.log('Passed sessions integration: device labels, own sessions only, end one, end all others, current kept, other users untouched, failed-login lock per account in the database (10 in 15 min).');
 } finally { app.close(); await pool.end(); }
