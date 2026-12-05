@@ -131,3 +131,8 @@ The owner renamed the repository to `mio99mk/naomix-business-os`. naomix.pro now
 - The transfer no longer copies naomix.eu's push subscriptions and send logs (they would double every reminder); migration 008 removes the ones the first live transfer copied. The phone must enable reminders again inside naomix.pro/journey.
 - iCal work days: built, not connected by the owner's choice.
 - Evidence: journey integration verifies the VAPID JWT signature with the published key, no payload, once-only sending, gone subscription removal, calendar feed lines and wrong key 404; npm test, 6/6 integration suites, build.
+
+## 2026-12-05: progress dashboard and completion prompt
+- `docs/NEXT-PROMPT.md`: the prompt for a new session to finish the remaining work (rules, priorities, skills, connectors, per-item routine).
+- Status map aligned: VIES and AI providers marked done (built in Journey); ClickUp and Google Calendar marked postponed by the owner. 51 % over 194 items.
+- Interactive dashboard (Claude artifact, private to the owner): progress by area, checklist with filters, next steps, the owner's own log of decisions and evidence, the prompt with a copy button. Its checklist is a snapshot of `content/status.json` and must be re-uploaded after each iteration.
