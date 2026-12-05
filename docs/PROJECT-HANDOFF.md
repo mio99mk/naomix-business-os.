@@ -30,3 +30,8 @@ STEP01 canonical spec; STEP02 19 architecture documents, candidate PostgreSQL mi
 6. Verify integrations, performance, accessibility, Safari, PWA installation, security and production deployment. Publish only tested artifacts; update README and acceptance matrix.
 ## Acceptance
 No completion claim without executed tests, build, verified live URL and feature evidence. Report exact missing features, commit SHA, screenshots, test logs and blockers. This is a consolidated summary of available conversation and repository specifications, not a verbatim transcript; earlier truncated messages and original visual assets are not fully available.
+## Private workspace implementation, 5 December 2026
+
+See docs/PRIVATE-WORKSPACE.md for the module-by-module status. This iteration adds the authenticated five-area interface, scoped memory and ledger, planning, document storage with version history, learning routes and a bid calculator. The canonical STEP 01 remains intact.
+
+Local verification: six Node test files passed and the static build packaged 21 public assets. Production infrastructure, live database scenarios, restore, mobile Safari, accessibility and performance acceptance still require evidence. The curriculum has one case per subject across 24 subjects. An individual case currently uses three scored questions; full beginner-to-advanced coverage in every subject remains open. Hosted API integration or deployment must be verified before entering confidential data.

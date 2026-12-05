@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0B0F12"><title>Planning board · NAOMIX PRO</title>
+  <link rel="icon" href="assets/icon.svg"><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="planning.css">
+  <script type="module" src="planning.mjs"></script>
+</head>
+<body>
+<header><a class="brand" href="workspace.html">NAOMIX <small>PRO</small></a><a href="workspace.html">← Workspace</a></header>
+<main><p class="eyebrow">BUSINESS &amp; STRATEGY</p><h1>Planning board</h1>
+<p id="message" aria-live="polite" role="status">Checking your session…</p>
+<p id="gateLink" hidden><a href="workspace.html">Sign in to your workspace</a></p>
+<section id="planning" hidden>
+<div class="filters"><label>Workspace<select id="scope"></select></label><label>Show<select id="kind"><option value="">All planning records</option></select></label><label>Find a record<input type="search" id="query" placeholder="Search titles"></label><button id="new">New record</button></div>
+<nav id="views" aria-label="Planning views"><button data-view="Board" aria-current="page">Board</button><button data-view="Schedule">Gantt schedule</button><button data-view="Activity">Activity timeline</button></nav>
+<section id="output" aria-label="Planning records"></section></section>
+</main><dialog id="editor" aria-labelledby="editTitle"><form id="form"><h2 id="editTitle">Edit record</h2><label>Type<select name="kind"></select></label><label>Title<input name="title" maxlength="500" required></label><fieldset id="existing"><label>Stage<select name="status"><option>draft</option><option>active</option><option>done</option></select></label><label>Planned start<input type="date" name="start_date"></label><label>Planned finish<input type="date" name="end_date"></label></fieldset><p role="status" id="editMessage"></p><div class="row"><button id="cancel" type="button" class="secondary">Cancel</button><button id="save">Save</button></div></form></dialog>
+</body></html>

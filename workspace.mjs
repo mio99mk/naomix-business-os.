@@ -1,0 +1,241 @@
+const labels = {
+  "Home": "Почетна",
+  "Self": "Личен развој",
+  "Academy": "Академија",
+  "Business": "Бизнис",
+  "Finance": "Финансии",
+  "task": "задача",
+  "company": "компанија",
+  "contact": "контакт",
+  "lead": "потенцијален клиент",
+  "partner": "партнер",
+  "project": "проект",
+  "goal": "цел",
+  "habit": "навика",
+  "campaign": "кампања",
+  "document": "документ",
+  "compliance": "обврска",
+  "lesson": "лекција",
+  "draft": "нацрт",
+  "active": "активно",
+  "done": "завршено",
+  "archived": "архивирано",
+  "fact": "факт",
+  "self_assessment": "самопроценка",
+  "assumption": "претпоставка",
+  "ai_recommendation": "AI препорака",
+  "income": "приход",
+  "expense": "трошок",
+  "personal": "личен",
+  "records": "записи",
+  "memory": "меморија",
+  "ledger": "трансакции"
+};
+const display = key => labels[key] ?? key;
+const $ = id => document.getElementById(id);
+const areas = ['Home','Self','Academy','Business','Finance'];
+const personalKinds = ['goal','habit'];
+const businessKinds = ['company','contact','lead','partner','project','campaign','document','compliance'];
+let data = null, area = 'Home', revision = 0;
+const notice = message => { $('notice').textContent = message; };
+const el = (tag, text, cls) => {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+};
+function button(label, action, cls='secondary') {
+  const control = el('button',label,cls);
+  control.type = 'button';
+  control.onclick = action;
+  return control;
+}
+function reset() {
+  revision++;
+  data = null;
+  $('desk').hidden = true;
+  $('gate').hidden = false;
+  $('view').replaceChildren();
+  $('scope').replaceChildren();
+  $('modal').close();
+  $('modalBody').replaceChildren();
+  $('login').reset();
+}
+async function request(path, method='GET', payload) {
+  const res = await fetch('/api/v1/'+path,{method,credentials:'same-origin',cache:'no-store',headers:payload ? {'Content-Type':'application/json'} : {},body:payload ? JSON.stringify(payload) : undefined});
+  if (res.status===401 && path!=='login') { reset(); throw new Error('Најави се за да продолжиш.'); }
+  if (!res.ok) {
+    const messages = {401:'Провери ги е-поштата и лозинката.',403:'Немаш пристап до овој простор.',409:'Записот е променет. Затвори ја формата и освежи ја страницата.',422:'Провери ги внесените вредности.',429:'Премногу обиди. Обиди се подоцна.'};
+    throw new Error(messages[res.status] || 'Услугата е недостапна. Обиди се повторно.');
+  }
+  if (!res.headers.get('content-type')?.includes('application/json')) throw new Error('Приватниот API е недостапен на оваа адреса.');
+  return res.json();
+}
+const endpoint = resource => 'workspaces/'+encodeURIComponent($('scope').value)+'/'+resource;
+async function load() {
+  const ticket = ++revision;
+  data = null;
+  $('view').replaceChildren();
+  $('modal').close();
+  if (!$('scope').value) return notice('На оваа сметка сè уште нема доделен работен простор.');
+  notice('Се вчитува работниот простор…');
+  try {
+    const [records,memory,ledger,flow] = await Promise.all(['records','memory','ledger','cash-flow'].map(key=>request(endpoint(key))));
+    if (ticket!==revision) return;
+    data={records,memory,ledger,flow}; notice(''); render();
+  } catch(e) {
+    if(ticket===revision){notice(e.message);$('view').append(button('Обиди се повторно',load));}
+  }
+}
+async function enter() {
+  const me = await request('me');
+  $('scope').replaceChildren(...me.workspaces.map(w=>new Option(w.name+' · '+display(w.kind),w.id)));
+  $('gate').hidden = true; $('desk').hidden = false; await load();
+}
+$('login').onsubmit = async event => {
+  event.preventDefault();
+  const submit=event.target.querySelector('button');submit.disabled=true;
+  try {await request('login','POST',Object.fromEntries(new FormData(event.target)));event.target.reset();await enter();}
+  catch(e){notice(e.message);} finally{submit.disabled=false;}
+};
+$('logout').onclick=async()=>{try{await request('logout','POST',{});reset();notice('Успешна одјава.');}catch(e){notice(e.message);}};
+$('scope').onchange=load;
+$('close').onclick=()=>$('modal').close();
+$('theme').value=localStorage.getItem('naomix.theme')||'System';
+function theme(){document.documentElement.dataset.theme=$('theme').value;}
+theme();$('theme').onchange=()=>{theme();localStorage.setItem('naomix.theme',$('theme').value);};
+const panel=title=>{const box=el('section',undefined,'panel');box.append(el('h2',title));return box;};
+function row(title,detail,action) {
+  const node=el('div',undefined,'row'), info=el('div');
+  info.append(el('p',title),el('small',detail));node.append(info);
+  if(action) node.append(action);return node;
+}
+function openDialog(title) {
+  $('modalTitle').textContent=title;$('modalBody').replaceChildren();
+  if(!$('modal').open)$('modal').showModal();
+  return $('modalBody');
+}
+const statuses=['draft','active','done'];
+const schema={
+  records:[['title','Наслов','text'],['kind','Вид',[]]],
+  memory:[['title','Наслов','text'],['kind','Вид на запис',['fact','self_assessment','assumption','ai_recommendation']],['category','Категорија','text'],['source','Извор','text'],['date','Датум','date'],['details','Детали','textarea'],['status','Статус',['active','archived']]],
+  ledger:[['title','Опис','text'],['direction','Движење',['income','expense']],['amount','Износ','text'],['currency','Валута','text'],['date','Датум','date']]
+};
+const today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);};
+function editor(resource,entry,kinds) {
+  const body=openDialog(entry?'Уреди запис':'Нов запис'), form=el('form'), path=endpoint(resource)+(entry?'/'+encodeURIComponent(entry.id):'');
+  const fields=resource==='records'&&entry?[['title','Наслов','text'],['status','Статус',statuses]]:schema[resource];
+  for(const [key,label,type] of fields){
+    const wrapper=el('label',label),input=el(Array.isArray(type)?'select':type==='textarea'?'textarea':'input');
+    if(Array.isArray(type)) for(const val of (type.length?type:kinds))input.append(new Option(display(val),val));
+    else if(type!=='textarea')input.type=type;
+    input.name=key;input.required=key!=='details';
+    if(key==='amount'){input.inputMode='decimal';input.pattern='(0|[1-9][0-9]{0,15})([.][0-9]{1,2})?';}
+    if(key==='currency'){input.pattern='[A-Z]{3}';input.maxLength=3;}
+    if(entry)input.value=entry[key];else if(key==='date')input.value=today();else if(key==='currency')input.value='EUR';
+    wrapper.append(input);form.append(wrapper);
+  }
+  const msg=el('p');msg.setAttribute('role','status');
+  const save=el('button','Зачувај');form.append(save,msg);
+  async function mutate(method,payload){
+    for(const ctl of form.elements)ctl.disabled=true;
+    try{await request(path,method,payload);$('modal').close();await load();}
+    catch(e){msg.textContent=e.message;}finally{for(const ctl of form.elements)ctl.disabled=false;}
+  }
+  form.onsubmit=e=>{e.preventDefault();const values=Object.fromEntries(new FormData(form));if(entry)values.version=entry.version;mutate(entry?(resource==='records'?'PATCH':'PUT'):'POST',values);};
+  if(entry&&resource!=='records')form.append(button('Избриши',()=>{if(confirm('Трајно да се избрише овој запис?'))mutate('DELETE',{version:entry.version});}));
+  body.append(form);
+}
+function records(title,kinds,board=false){
+  const section=panel(title), list=data.records.filter(r=>kinds.includes(r.kind));
+  section.append(button('Додај запис',()=>editor('records',null,kinds)));
+  const container=el('div',undefined,board?'board':'');
+  for(const status of (board?statuses:['all'])){
+    const group=board?panel(display(status)):el('div'), entries=list.filter(r=>status==='all'||r.status===status);
+    for(const r of entries)group.append(row(r.title,display(r.kind)+' · '+display(r.status),button('Уреди',()=>editor('records',r))));
+    if(!entries.length)group.append(el('p','Нема записи.'));
+    container.append(group);
+  }
+  section.append(container);return section;
+}
+function journal(resource,title){
+  const section=panel(title);section.append(button('Додај запис',()=>editor(resource)));
+  for(const item of data[resource]){
+    const detail=resource==='memory'?[item.date,display(item.kind),item.source,display(item.status)]:[item.date,display(item.direction),item.amount+' '+item.currency];
+    section.append(row(item.title,detail.join(' · '),button('Уреди',()=>editor(resource,item))));
+  }
+  if(!data[resource].length)section.append(el('p','Сè уште нема записи во овој простор.'));
+  return section;
+}
+function cashHistory(){
+  const section=panel('Месечни приливи и одливи'), label=el('label','Валута'), select=el('select'), chart=el('div');
+  for(const currency of [...new Set(data.ledger.map(e=>e.currency))].sort()) select.append(new Option(currency,currency));
+  label.append(select);section.append(label,chart);
+  function draw(){
+    const monthly=new Map();
+    for(const entry of data.ledger.filter(e=>e.currency===select.value)){
+      const key=entry.date.slice(0,7), month=monthly.get(key)||{income:0n,expense:0n};
+      const [whole,fraction='']=entry.amount.split('.');
+      month[entry.direction]+=BigInt(whole)*100n+BigInt(fraction.padEnd(2,'0'));
+      monthly.set(key,month);
+    }
+    const peak=[...monthly.values()].reduce((max,m)=>[max,m.income,m.expense].reduce((a,b)=>a>b?a:b),1n);
+    chart.replaceChildren();
+    for(const [month,values] of [...monthly].sort(([a],[b])=>b.localeCompare(a))){
+      const group=el('details');group.append(el('summary',month));group.open=chart.children.length===0;
+      for(const flow of ['income','expense']){
+        const cents=values[flow],value=(cents/100n)+'.'+String(cents%100n).padStart(2,'0');
+        const bar=el('progress');bar.max=1000;bar.value=Number(cents*1000n/peak);
+        bar.setAttribute('aria-label',month+' '+flow+' '+value+' '+select.value);
+        group.append(row(display(flow),value+' '+select.value),bar);
+      }
+      chart.append(group);
+    }
+  }
+  select.onchange=draw;draw();return section;
+}
+function render(){
+  const view=$('view');view.replaceChildren();
+  $('areas').replaceChildren(...areas.map(name=>{const b=button(display(name),()=>{area=name;render();});if(name===area)b.setAttribute('aria-current','page');return b;}));
+  if(!data)return;
+  const titles={Home:'Дневен преглед',Self:'Личен развој',Academy:'Знаење и вештини',Business:'Деловни активности',Finance:'Паричен тек'};
+  view.append(el('p',display(area).toUpperCase(),'eyebrow'),el('h1',titles[area]));
+  if(area==='Home'){
+    const tasks=data.records.filter(r=>r.kind==='task'),done=tasks.filter(r=>r.status==='done').length;
+    const plan=panel('Напредок на задачите'),progress=el('progress');progress.max=tasks.length||1;progress.value=done;progress.setAttribute('aria-label','Завршени задачи');
+    plan.append(el('p',done+' од '+tasks.length+' завршени','figure'),progress);
+    view.append(plan,records('Список на задачи',['task']));
+  }else if(area==='Self')view.append(records('Цели и навики',personalKinds),journal('memory','Контекст и меморија'));
+  else if(area==='Academy'){
+    const link=el('a','Отвори академија →');link.href='academy.html';view.append(link,records('План за учење',['lesson']));
+  }else if(area==='Business'){
+    const links=el('div',undefined,'row');
+    for(const [text,href] of [['Планирање','planning.html?workspace='+encodeURIComponent($('scope').value)],['Приватни документи','documents.html'],['Процена на понуда','qualification.html']]){
+      const a=el('a',text+' →');a.href=href;links.append(a);
+    }
+    view.append(links,records('Работа по статус',businessKinds,true));
+  }
+  else{
+    const grid=el('div',undefined,'grid');
+    for(const f of data.flow){const box=panel(f.currency);box.append(el('p',f.net,'figure'),el('p','Нето паричен тек'),row('Приходи',f.income),row('Трошоци',f.expense));grid.append(box);}
+    view.append(grid);if(data.ledger.length)view.append(cashHistory());view.append(journal('ledger','Трансакции'));
+  }
+}
+function search(){
+  if(!data)return;
+  const box=openDialog('Пребарување'),label=el('label','Пребарај записи, меморија и трансакции'),input=el('input'),results=el('div');
+  input.type='search';label.append(input);box.append(label,results);
+  function show(){results.replaceChildren();let count=0;const term=input.value.trim().toLowerCase();
+    for(const k of ['records','memory','ledger'])for(const r of data[k]){
+      if(![r.title,r.kind,r.source,r.category,r.details].some(v=>v?.toLowerCase().includes(term)))continue;
+      results.append(row(r.title,display(k),button('Отвори',()=>editor(k,r))));count++;
+    }
+    if(!count)results.append(el('p','Нема резултати.'));
+  }
+  input.oninput=show;input.focus();show();
+}
+$('search').onclick=search;
+document.addEventListener('keydown',e=>{if(data&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();search();}});
+enter().catch(e=>notice(e.message));
+
+if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('./sw.js').catch(() => {});

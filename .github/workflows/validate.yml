@@ -1,13 +1,43 @@
-name: Validate static app
+name: Validate workspace
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local-ci-only
+          POSTGRES_DB: naomix_ci
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:local-ci-only@127.0.0.1:5432/naomix_ci
+      APP_ORIGIN: https://naomix.invalid
+      OWNER_EMAIL: ci@example.invalid
+      OWNER_PASSWORD: ci-only-ephemeral-password
+      TEST_API_URL: http://127.0.0.1:3001
+      PORT: 3001
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: npm ci
       - run: npm test
       - run: npm run build
-      - run: test -s dist/index.html
+      - name: Apply migrations and bootstrap disposable database
+        run: |
+          for file in database/migrations/*.postgresql.sql; do
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$file"
+          done
+          npm run bootstrap
+      - name: Exercise authenticated routes
+        run: |
+          node server/app.mjs &
+          trap 'kill $!' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "$TEST_API_URL/health"
+          node tests/integration/workspace.mjs

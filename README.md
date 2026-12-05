@@ -1,5 +1,12 @@
 # NAOMIX Business OS — V2.1
 
+## NAOMIX PRO private workspace
+
+Open `workspace.html` through the same HTTPS origin as the Node API. The workspace includes Home, Self, Academy, Business and Finance. Operational data uses PostgreSQL. The existing `index.html` opens the local demo.
+
+See [module coverage and data dictionary](docs/PRIVATE-WORKSPACE.md), [design research](docs/DESIGN-RESEARCH.md) and [deployment instructions](deployment/NAOMIX-PRO.md).
+
+
 # STEP 01 — Master Architecture & Development Foundation V2.1
 Status: approved project baseline; implementation and hosting verification pending.
 ## Mission
