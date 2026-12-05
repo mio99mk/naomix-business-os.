@@ -30,6 +30,7 @@ const kinds = new Set(['task','company','contact','lead','partner','project','go
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const types = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.txt':'text/plain; charset=utf-8','.png':'image/png','.ico':'image/x-icon','.json':'application/json'};
 const sessionHours = 8;
+const loginFailLimit = 10;
 const cookieName = '__Host-session';
 
 function securityHeaders(res) {
@@ -119,7 +120,7 @@ export function createApp({pool, origin, distDir, trustProxy = false, identity =
 
   return http.createServer(async (req, res) => {
     securityHeaders(res);
-    const send = (status, data) => {
+    let send = (status, data) => {
       res.statusCode = status;
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('Content-Type', 'application/json');
@@ -144,11 +145,25 @@ export function createApp({pool, origin, distDir, trustProxy = false, identity =
         const key = clientKey(req), now = Date.now();
         for (const [k, v] of limits) if (v.until < now) limits.delete(k);
         const limit = limits.get(key) || {n: 0, until: now + 60000};
-        if (++limit.n > 10) return send(429, {error: 'Retry later'});
+        if (++limit.n > 30) return send(429, {error: 'Retry later'});
         limits.set(key, limit);
         const input = await readJson(req);
         const login = typeof input?.email === 'string' ? input.email : input?.username;
         if (typeof login !== 'string' || typeof input.password !== 'string') return send(400, {error: 'Invalid credentials'});
+        // Failed logins are counted in the database per account and per client address (survives restarts and
+        // several processes): 10 failures in 15 minutes lock that key for the rest of the window.
+        const failKeys = ['acct:' + login.trim().toLowerCase(), ...(trustProxy ? ['ip:' + key] : [])].map(k => digest(k));
+        const recent = (await pool.query('SELECT COUNT(*) AS n FROM login_failures WHERE key_hash IN (' + failKeys.map(() => '?').join(',') + ') AND at > UTC_TIMESTAMP(3) - INTERVAL 15 MINUTE GROUP BY key_hash ORDER BY n DESC LIMIT 1', failKeys)).rows[0];
+        if (Number(recent?.n || 0) >= loginFailLimit) { res.setHeader('Retry-After', '900'); return send(429, {error: 'Retry later'}); }
+        const sendRaw = send;
+        send = async (status, body) => {
+          if (status === 401) {
+            await pool.query('INSERT INTO login_failures(key_hash) VALUES' + failKeys.map(() => '(?)').join(','), failKeys);
+            await pool.query('DELETE FROM login_failures WHERE at < UTC_TIMESTAMP(3) - INTERVAL 1 DAY');
+          }
+          if (status === 200 && body?.ok) await pool.query('DELETE FROM login_failures WHERE key_hash=?', [failKeys[0]]);
+          return sendRaw(status, body);
+        };
         let user;
         if (login.includes('@')) {
           user = (await pool.query('SELECT id,password_hash FROM users WHERE email=?', [login.trim().toLowerCase()])).rows[0];

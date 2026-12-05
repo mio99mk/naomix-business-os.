@@ -194,3 +194,8 @@ The owner renamed the repository to `mio99mk/naomix-business-os`. naomix.pro now
 - `lib/compliance.mjs` (state, renewal reminder, summary, 12-month site counter, wage by date), migration 017 `compliance_status`, `server/compliance.mjs`, `web/compliance.html`. KPI alerts get renewal dates (DE-10 Freistellung 120 days, SK-01 A1 60, DE-17 Anzeige 30) and a warning at 10 months for active PV orders.
 - Evidence: unit 64/64, integration 15 suites, axe WCAG A/AA clean on all four tabs at 390 and 1440 px.
 - Open: items marked adviser need Steuerberater / daňový poradca; Elektrohandwerk wage figures are from Innung/HwK, confirm on zoll.de; third BMF letter (15.10.2026) only partly read.
+
+## Iteration 2026-12-05 (t): security review and production performance (V0.24)
+- Read-only probes of naomix.pro and a code review, see `docs/SECURITY-REVIEW.md`. Finding fixed: login throttling was in process memory keyed on the Hostinger proxy address and did not trigger live (12 failures, no 429). Now migration 018 `login_failures`: 10 failures per account in 15 minutes lock that account; client address only with `TRUST_PROXY=1`.
+- Lighthouse from this environment to production is blocked (403 by the egress proxy); measured with the PageSpeed connector instead: desktop LCP 372 ms, mobile 1.1 s, TBT 0, CLS 0; the only hint is the http→https redirect.
+- Evidence: sessions integration covers lock, unlock after 15 minutes, other accounts unaffected, success clears the counter.
