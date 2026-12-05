@@ -82,3 +82,12 @@ The owner renamed the repository to `mio99mk/naomix-business-os`. naomix.pro now
   - issuer settings per workspace, seeded with IČO 57036799;
   - German A4 print that meets the usual §14 UStG fields. The owner must verify it with an accountant.
 - Evidence: npm test 32/32; integration (workspace, training, pv, billing) passed on MariaDB 10.11; a Chrome 390×844 flow covered settings, PV order → quote → edit with a second line → sent → accepted → invoice → sent → part payment → A4 PDF, with no console errors.
+
+## Iteration 2026-12-05 (e): partner network with hard gates (V0.9)
+- Partners (`web/partners.*`, `server/partners.mjs`, `lib/partners.mjs`, migration 005):
+  - register; evidence per type with validity, a verified flag and an optional private document;
+  - mandatory evidence derived from the job: country DE, subcontract model, AC work, and the partner's country for A1;
+  - hard gate: missing, unverified, or expired before the job end date, wrong language or inactive partner means no ranking and no assignment (enforced server-side);
+  - scoring 0–100 for eligible partners only; 30-day expiry warnings;
+  - PV orders gained partner_id, needs_ac and needs_language.
+- Evidence: npm test 35/35; five integration suites passed on MariaDB 10.11; a Chrome 390×844 flow created two partners (one blocked: unverified safety training, Freistellung expiring before the job, no German) with a document upload, a PV order requiring German, matching (75/100 versus blocked) and assignment, with no console errors.
