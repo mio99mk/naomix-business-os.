@@ -72,3 +72,13 @@ The owner renamed the repository to `mio99mk/naomix-business-os`. naomix.pro now
   - photos stored privately on disk (PV_DIR, default ~/naomix-pro-data/pv).
 - docs/STATUS-CHECKLIST.md is now the single overview of what is done and what is not.
 - Evidence: npm test 28/28; integration (workspace, training, pv) passed on MariaDB 10.11; a Chrome 390×844 flow with a blocked status, 9 photos, three status steps, a time entry, a signature, acceptance and the A4 PDF produced no console errors.
+
+## Iteration 2026-12-05 (d): quotes and invoices (V0.8)
+- Billing (`web/billing.*`, `server/billing.mjs`, `lib/billing.mjs`, migration 004):
+  - quotes (AN-YYYY-NNN) and invoices (RE-YYYY-NNN), made by hand, from a PV order, or from an accepted quote;
+  - status transitions per document kind; VAT modes rc13b, de19, zero12 and none;
+  - money in integer cents; payments create ledger income entries and undo them on delete;
+  - a paid invoice locks; summary of open, overdue, paid this month and year, and the tax reserve;
+  - issuer settings per workspace, seeded with IČO 57036799;
+  - German A4 print that meets the usual §14 UStG fields. The owner must verify it with an accountant.
+- Evidence: npm test 32/32; integration (workspace, training, pv, billing) passed on MariaDB 10.11; a Chrome 390×844 flow covered settings, PV order → quote → edit with a second line → sent → accepted → invoice → sent → part payment → A4 PDF, with no console errors.

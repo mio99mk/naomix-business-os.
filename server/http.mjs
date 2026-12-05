@@ -7,6 +7,7 @@ import {handleDocuments} from './documents.mjs';
 import {journal} from './journal.mjs';
 import {training} from './training.mjs';
 import {pv} from './pv.mjs';
+import {billing} from './billing.mjs';
 import {verifyPassword, hashPassword, token, digest} from './auth.mjs';
 import {verifyNaomixId} from './identity.mjs';
 
@@ -137,6 +138,7 @@ export function createApp({pool, origin, distDir, trustProxy = false, identity =
         return send(200, {ok: true});
       }
       if (await handleDocuments({path, method, req, res, pool, userId, send})) return;
+      if (await billing({path, method, userId, pool, body: limit => readJson(req, Math.min(limit || 16384, 1048576)), send})) return;
       if (await pv({path, method, req, res, userId, pool, body: limit => readJson(req, Math.min(limit || 16384, 1048576)), send})) return;
       if (await training({path, method, req, res, userId, pool, body: () => readJson(req), send, query: url.searchParams})) return;
       if (await academy({path, method, userId, pool, body: () => readJson(req), send})) return;

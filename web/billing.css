@@ -1,0 +1,16 @@
+.lines{display:grid;gap:10px}
+.line{display:grid;grid-template-columns:1fr;gap:8px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--s2)}
+.line .nums{display:grid;grid-template-columns:1fr 1fr 1.2fr auto;gap:8px;align-items:end}
+.money{font-variant-numeric:tabular-nums;font-weight:700}
+.sum{display:grid;grid-template-columns:1fr auto;gap:4px 16px;max-width:360px;margin-left:auto}.sum .total{font-size:1.2rem;font-weight:800}
+.doc{cursor:pointer;display:grid;gap:4px}
+.pill.sent{background:color-mix(in srgb,var(--blue) 22%,transparent)}.pill.paid{background:var(--lime);color:var(--lime-ink);border-color:var(--lime)}.pill.overdue{background:color-mix(in srgb,var(--red) 30%,transparent)}.pill.rejected,.pill.cancelled{opacity:.6}
+@media print{
+  #print .head{display:flex;justify-content:space-between;gap:10mm;margin-bottom:8mm}
+  #print .sender{font-size:7.5pt;color:#444;border-bottom:1px solid #999;margin-bottom:2mm;padding-bottom:1mm}
+  #print .meta td{border:0;padding:.5mm 2mm}
+  #print .items th{background:#f1f2f4}
+  #print .right{text-align:right;white-space:nowrap}
+  #print .totals{width:60%;margin-left:auto}
+  #print footer{position:fixed;bottom:0;left:0;right:0;font-size:7.5pt;color:#444;border-top:1px solid #999;padding-top:1.5mm;display:flex;justify-content:space-between;gap:6mm}
+}
