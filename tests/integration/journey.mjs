@@ -38,6 +38,7 @@ src.prepare('INSERT INTO mood VALUES(?,?,?,?,?,?,?)').run(7, '2026-12-04', 7, 6,
 src.prepare('INSERT INTO stats VALUES(?,?,?,?)').run(7, '2026-12-04', JSON.stringify({h: 9.5}), 1700000100);
 src.prepare('INSERT INTO item_log VALUES(?,?,?,?,?,?,?)').run(1, 7, 42, 'task', 'upd', JSON.stringify({title: 'Понуда стара'}), 1700000050);
 src.prepare('INSERT INTO kv VALUES(?,?)').run('cu_key', 'pk_test');
+src.prepare('INSERT INTO kv VALUES(?,?)').run('push_subs', JSON.stringify([{endpoint: 'https://old.example/eu'}]));
 src.close();
 const lern = new DatabaseSync(join(tmp, 'data', 'lernen.sqlite'));
 lern.exec("CREATE TABLE settings(k TEXT PRIMARY KEY, v TEXT); INSERT INTO settings VALUES('fokus_owner','7');");
@@ -185,8 +186,46 @@ try {
   assert.equal((await fk('company', {q: 'ab'})).status, 400);
   await fk('company', {q: 'Slovnaft'});
   assert.match(fetched.at(-1), /rpo\/v1\/search\?fullName=Slovnaft/, 'a name that looks like a VAT number goes to the register');
+  // Reminders: push without payload signed with VAPID, sent once when due, private calendar feed
+  const {pushDeps, pushTick} = await import('../../server/journey-push.mjs');
+  const {createPublicKey, verify} = await import('node:crypto');
+  const pushes = [];
+  let pushStatus = 201;
+  pushDeps.fetch = async (u2, init) => { pushes.push({url: u2, headers: init.headers}); return new Response(null, {status: pushStatus}); };
+  pushDeps.now = () => Date.parse('2026-12-07T08:10:00Z'); // Monday 09:10 in Berlin, 5 minutes after Sara 1
+  const rem = (await fk('remind')).json;
+  assert.equal(Buffer.from(rem.vapid, 'base64url').length, 65);
+  assert.match(rem.cal, /^https:\/\/naomix\.invalid\/fokus\/cal\.php\?k=[0-9a-f-]{36}\.[0-9a-f]{40}$/);
+  assert.deepEqual(rem.list.slice(0, 3).map(r => r[0]), ['09:05', '12:05', '18:30'], 'Sara 1, Sara 2, evening list');
+  assert.equal(rem.subs, 0);
+  assert.equal((await fk('push_sub', {endpoint: 'http://insecure'})).status, 400);
+  const subd = (await fk('push_sub', {endpoint: 'https://push.example/abc', test: true})).json;
+  assert.deepEqual(subd, {ok: true, sent: 1});
+  const auth = pushes[0].headers.Authorization;
+  const [, jwt, k] = /^vapid t=([^,]+), k=(.+)$/.exec(auth);
+  const [h64, c64, s64] = jwt.split('.');
+  assert.equal(JSON.parse(Buffer.from(c64, 'base64url')).aud, 'https://push.example');
+  const raw = Buffer.from(k, 'base64url');
+  const pub = createPublicKey({key: {kty: 'EC', crv: 'P-256', x: raw.subarray(1, 33).toString('base64url'), y: raw.subarray(33).toString('base64url')}, format: 'jwk'});
+  assert.ok(verify('sha256', Buffer.from(`${h64}.${c64}`), {key: pub, dsaEncoding: 'ieee-p1363'}, Buffer.from(s64, 'base64url')), 'VAPID signature verifies');
+  assert.equal(pushes[0].headers['Content-Length'], '0', 'no payload');
+  assert.deepEqual((await fk('push_next')).json, {title: 'NAOMIX Journey', body: 'Потсетниците се вклучени ✓', url: '/journey/'});
+  assert.equal(await pushTick(pool), 1, 'Sara 1 (09:05) is due');
+  assert.equal(await pushTick(pool), 0, 'not twice');
+  assert.match((await fk('push_next')).json.title, /^Сара/);
+  pushStatus = 410;
+  pushDeps.now = () => Date.parse('2026-12-07T11:06:00Z'); // 12:06 Berlin, Sara 2
+  assert.equal(await pushTick(pool), 0);
+  assert.equal((await fk('remind')).json.subs, 0, 'a gone subscription is removed');
+  const feed = await fetch(rem.cal.replace('https://naomix.invalid', base));
+  assert.equal(feed.headers.get('content-type'), 'text/calendar; charset=utf-8');
+  const ical = await feed.text();
+  assert.match(ical, /DTSTART;TZID=Europe\/Berlin:20261207T090500/);
+  assert.match(ical, /BEGIN:VALARM/);
+  assert.ok(ical.split('\r\n').every(l => Buffer.byteLength(l) <= 75), 'lines folded');
+  assert.equal((await fetch(rem.cal.replace('https://naomix.invalid', base).slice(0, -1) + (rem.cal.endsWith('0') ? '1' : '0'))).status, 404, 'wrong key');
   // Logout through Journey's own button ends the NAOMIX PRO session
   assert.equal((await fetch(base + '/login/api.php?a=logout', {method: 'POST', headers: {Origin: origin, 'X-NX': '1', Cookie: cookie, 'Content-Type': 'application/json'}, body: '{}'})).status, 200);
   assert.equal((await fk('all')).status, 401);
-  console.log('Passed Journey integration: gate, assets, private PDF, CSRF, transfer (ids, habits, mood, stats, history, settings, files), items, delta, restore, hlog, mood, ppatch, stats, files, import, AI (Claude, Gemini, ChatGPT, keys hidden, budget), iCal work days, company lookup (RPO, VIES), not-yet functions, logout.');
+  console.log('Passed Journey integration: gate, assets, private PDF, CSRF, transfer (ids, habits, mood, stats, history, settings, files), items, delta, restore, hlog, mood, ppatch, stats, files, import, AI (Claude, Gemini, ChatGPT, keys hidden, budget), iCal work days, company lookup (RPO, VIES), reminders (VAPID push, once, gone subs, calendar feed), not-yet functions, logout.');
 } finally { app.close(); await pool.end(); }

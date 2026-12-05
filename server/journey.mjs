@@ -109,6 +109,8 @@ export async function transferJourney(pool, userId) {
       counts.settings = 0;
       if (tables.has('kv')) for (const r of src.prepare('SELECT k, v FROM kv').iterate()) {
         if (!/^[\w.-]{1,40}$/.test(r.k)) continue;
+        // Phone subscriptions and send logs belong to naomix.eu's own reminders: copying them would double every push.
+        if (/^(push_subs|push_q|push_sent_.*|mail_am|mail_pm|wk_sent|bk_sent)$/.test(r.k)) continue;
         await db.query('INSERT INTO j_kv(user_id,k,v) VALUES(?,?,?) ON DUPLICATE KEY UPDATE v=VALUES(v)', [userId, r.k, r.v]); counts.settings++;
       }
     });
