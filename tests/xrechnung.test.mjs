@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ubl, missing, parseAddress, unitCode, CUSTOMIZATION} from '../lib/xrechnung.mjs';
+import {ubl, missing, parseAddress, unitCode, servicePeriod, CUSTOMIZATION} from '../lib/xrechnung.mjs';
 
 const issuer = {company: 'Beispiel s.r.o.', address: 'Beispiel s.r.o.\nHlavná 5\n821 08 Bratislava', country: 'SK', ico: '12345678', dic: '2020123456', vat_id: 'SK2020123456', iban: 'SK31 1200 0000 1987 4263 7541', bic: 'TATRSKBX', email: 'rechnung@example.invalid', phone: '+421 900 000 000', contact_name: 'Max Muster'};
-const doc = {kind: 'invoice', number: 'RE-2026-0042', client: 'Muster & Söhne GmbH', client_address: 'Musterstraße 12\n06108 Halle (Saale)', client_email: 'buchhaltung@example.invalid', client_vat_id: 'DE123456789', project: 'PV <Halle>', issue_date: '2026-12-05', due_date: '2026-12-19', vat_mode: 'rc13b',
+const doc = {kind: 'invoice', number: 'RE-2026-0042', service_date: '01.12.2026 – 04.12.2026', client: 'Muster & Söhne GmbH', client_address: 'Musterstraße 12\n06108 Halle (Saale)', client_email: 'buchhaltung@example.invalid', client_vat_id: 'DE123456789', project: 'PV <Halle>', issue_date: '2026-12-05', due_date: '2026-12-19', vat_mode: 'rc13b',
   lines: [{description: 'Montage', quantity: '24', unit: 'Stk', unit_price: '38.50'}, {description: 'Kabel', quantity: '6.5', unit: 'Std', unit_price: '52'}, {description: 'Anfahrt', quantity: '1', unit: 'psch', unit_price: '180.00'}]};
 const get = (xml, tag) => [...xml.matchAll(new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`, 'g'))].map(m => m[1]);
 const cents = v => Math.round(Number(v) * 100);
@@ -21,8 +21,8 @@ test('unit codes (UN/ECE Rec 20)', () => {
 
 test('missing data is listed, not guessed', () => {
   assert.deepEqual(missing(doc, issuer), []);
-  const m = missing({...doc, kind: 'quote', client_email: '', client_vat_id: '', client_address: 'Musterstraße 12'}, {...issuer, iban: '', phone: '', vat_id: '', email: 'x', address: 'Hlavná 5'}).map(x => x.field);
-  assert.deepEqual(m.sort(), ['client_address', 'client_email', 'client_vat_id', 'kind', 'settings.address', 'settings.email', 'settings.iban', 'settings.phone', 'settings.vat_id'].sort());
+  const m = missing({...doc, kind: 'quote', service_date: 'Dezember', client_email: '', client_vat_id: '', client_address: 'Musterstraße 12'}, {...issuer, iban: '', phone: '', vat_id: '', email: 'x', address: 'Hlavná 5'}).map(x => x.field);
+  assert.deepEqual(m.sort(), ['client_address', 'client_email', 'client_vat_id', 'kind', 'service_date', 'settings.address', 'settings.email', 'settings.iban', 'settings.phone', 'settings.vat_id'].sort());
   assert.ok(!missing({...doc, vat_mode: 'de19', client_vat_id: ''}, issuer).some(x => x.field === 'client_vat_id'), 'buyer VAT id only required for §13b');
 });
 
@@ -59,4 +59,16 @@ test('19 % with a partial payment, 0 % PV and without VAT', () => {
   assert.ok(z.includes('§ 12 Abs. 3 UStG'));
   const e = ubl({...doc, vat_mode: 'none'}, issuer, 0);
   assert.ok(e.includes('<cbc:ID>E</cbc:ID><cbc:Percent>0</cbc:Percent><cbc:TaxExemptionReason>'), 'E needs an exemption reason (BR-E-10)');
+});
+
+test('service period becomes BG-14 or BT-72 (BR-DE-TMP-32)', () => {
+  assert.deepEqual(servicePeriod('01.12.2026 – 04.12.2026'), {start: '2026-12-01', end: '2026-12-04'});
+  assert.deepEqual(servicePeriod('8.12.2026'), {date: '2026-12-08'});
+  assert.deepEqual(servicePeriod('2026-12-01 - 2026-12-03'), {start: '2026-12-01', end: '2026-12-03'});
+  assert.equal(servicePeriod('Dezember'), null);
+  assert.equal(servicePeriod('04.12.2026 – 01.12.2026'), null, 'reversed range');
+  assert.equal(servicePeriod('31.02.2026'), null, 'invalid date');
+  const p = ubl({...doc, service_date: '01.12.2026 – 04.12.2026'}, issuer);
+  assert.ok(p.includes('<cac:InvoicePeriod><cbc:StartDate>2026-12-01</cbc:StartDate><cbc:EndDate>2026-12-04</cbc:EndDate></cac:InvoicePeriod>'));
+  assert.ok(ubl({...doc, service_date: '08.12.2026'}, issuer).includes('<cbc:ActualDeliveryDate>2026-12-08</cbc:ActualDeliveryDate>'));
 });

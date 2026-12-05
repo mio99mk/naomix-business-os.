@@ -28,3 +28,31 @@ jobs:
         run: |
           mysql -h 127.0.0.1 -uroot -plocal-ci-only -e "DROP DATABASE naomix_ci; CREATE DATABASE naomix_ci CHARACTER SET utf8mb4;"
           npm run test:integration
+  xrechnung:
+    # Official KoSIT validator (Apache 2.0) with the XRechnung 3.0.2 configuration, pinned by version and SHA-256.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Download KoSIT validator and XRechnung configuration
+        run: |
+          mkdir -p /tmp/kosit && cd /tmp/kosit
+          curl -sSLf -o validator.zip https://github.com/itplr-kosit/validator/releases/download/v1.6.3/validator-1.6.3.zip
+          curl -sSLf -o config.zip https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/download/v2026-08-31/xrechnung-3.0.2-validator-configuration-2026-08-31.zip
+          echo "95d5a399ff5186dae5ddb7edd9a14a9c8352610159a90bfa27d4739a8bc37822  validator.zip" | sha256sum -c -
+          echo "2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8  config.zip" | sha256sum -c -
+          unzip -q validator.zip -d validator && unzip -q config.zip -d config
+      - name: Generate sample invoices (made-up data)
+        run: node tools/xrechnung-samples.mjs /tmp/xr
+      - name: Validate (fails on any rejected file or warning)
+        run: |
+          cd /tmp/kosit
+          java -cp "validator/validator-1.6.3.jar:validator/libs/*" de.kosit.validationtool.cmd.CommandLineApplication -s config/scenarios.xml -r config -o /tmp/xr/report /tmp/xr/*.xml | tee /tmp/xr/out.txt
+          grep -q "Rejected:  0" /tmp/xr/out.txt
+          ! grep -E "^\|/tmp/xr/.*\|\s+N\s+\|" /tmp/xr/out.txt
