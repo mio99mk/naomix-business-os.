@@ -63,9 +63,10 @@ function reset() {
 }
 async function request(path, method='GET', payload) {
   const res = await fetch('/api/v1/'+path,{method,credentials:'same-origin',cache:'no-store',headers:payload ? {'Content-Type':'application/json'} : {},body:payload ? JSON.stringify(payload) : undefined});
+  if (res.status===401 && path==='password') throw new Error('Сегашната лозинка не е точна.');
   if (res.status===401 && path!=='login') { reset(); throw new Error('Најави се за да продолжиш.'); }
   if (!res.ok) {
-    const messages = {401:'Провери ги е-поштата и лозинката.',403:'Немаш пристап до овој простор.',409:'Записот е променет. Затвори ја формата и освежи ја страницата.',422:'Провери ги внесените вредности.',429:'Премногу обиди. Обиди се подоцна.'};
+    const messages = {401:'Провери ги корисничкото име, лозинката и кодот.',503:'Најавата преку NAOMIX ID моментално не е достапна.',403:'Немаш пристап до овој простор.',409:'Записот е променет. Затвори ја формата и освежи ја страницата.',422:'Провери ги внесените вредности.',429:'Премногу обиди. Обиди се подоцна.'};
     throw new Error(messages[res.status] || 'Услугата е недостапна. Обиди се повторно.');
   }
   if (!res.headers.get('content-type')?.includes('application/json')) throw new Error('Приватниот API е недостапен на оваа адреса.');
@@ -95,7 +96,11 @@ async function enter() {
 $('login').onsubmit = async event => {
   event.preventDefault();
   const submit=event.target.querySelector('button');submit.disabled=true;
-  try {await request('login','POST',Object.fromEntries(new FormData(event.target)));event.target.reset();await enter();}
+  try {
+    const result=await request('login','POST',Object.fromEntries(new FormData(event.target)));
+    if(result.need2fa){$('codeField').hidden=false;const code=event.target.elements.code;code.required=true;code.focus();notice('Внеси го 6-цифрениот код од апликацијата за автентикација.');return;}
+    event.target.reset();$('codeField').hidden=true;event.target.elements.code.required=false;await enter();
+  }
   catch(e){notice(e.message);} finally{submit.disabled=false;}
 };
 $('logout').onclick=async()=>{try{await request('logout','POST',{});reset();notice('Успешна одјава.');}catch(e){notice(e.message);}};
@@ -239,3 +244,17 @@ document.addEventListener('keydown',e=>{if(data&&(e.ctrlKey||e.metaKey)&&e.key.t
 enter().catch(e=>notice(e.message));
 
 if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+// Security: change the local NAOMIX PRO password (sessions on other devices end).
+$('security').onclick=()=>{
+  const body=openDialog('Безбедност'),form=el('form'),msg=el('p');msg.setAttribute('role','status');
+  body.append(el('p','Најава со NAOMIX корисничко име ја користи лозинката и кодот од naomix.eu. Овде се менува посебната лозинка за најава со е-пошта.'));
+  for(const [name,label,auto] of [['current','Сегашна лозинка','current-password'],['next','Нова лозинка (најмалку 12 знаци)','new-password'],['repeat','Повтори ја новата лозинка','new-password']]){
+    const wrap=el('label',label),input=el('input');input.type='password';input.name=name;input.required=true;input.autocomplete=auto;if(name!=='current')input.minLength=12;wrap.append(input);form.append(wrap);
+  }
+  form.append(el('button','Промени ја лозинката'),msg);body.append(form);
+  form.onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(form));
+    if(v.next!==v.repeat){msg.textContent='Новите лозинки не се исти.';return;}
+    try{await request('password','POST',{current:v.current,next:v.next});form.reset();msg.textContent='Лозинката е променета. Другите уреди се одјавени.';}
+    catch(err){msg.textContent=err.message;}};
+};

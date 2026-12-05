@@ -3,7 +3,8 @@ import {randomUUID} from 'node:crypto';
 export const documentLimit = 2 * 1024 * 1024;
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const route = new RegExp('^/api/v1/workspaces/(' + uuid + ')/documents(?:/(' + uuid + ')(?:/versions/([1-9][0-9]{0,8}))?)?$','i');
-const metadata = 'id, filename, byte_count, created_at, version, expires_on::text AS expires_on, record_id';
+const metadata = "id, filename, byte_count, created_at, version, DATE_FORMAT(expires_on,'%Y-%m-%d') AS expires_on, record_id";
+const duplicateOrMissingParent = error => error.code === 'ER_NO_REFERENCED_ROW_2' || error.code === 'ER_NO_REFERENCED_ROW';
 const failure = (status, message) => Object.assign(new Error(message), {status});
 
 export function documentName(rawName) {
@@ -45,14 +46,14 @@ export async function handleDocuments({path,method,req,res,pool,userId,send}) {
   const match = route.exec(path);
   if (!match) return false;
   const [, workspace, id, revision] = match;
-  const owner = await pool.query("SELECT 1 FROM memberships WHERE workspace_id=$1 AND user_id=$2 AND role='owner'",[workspace,userId]);
+  const owner = await pool.query("SELECT 1 FROM memberships WHERE workspace_id=? AND user_id=? AND role='owner'",[workspace,userId]);
   if (!owner.rowCount) {
     send(403,{error:'Forbidden'});
     return true;
   }
   if (revision && method !== 'GET') {send(405,{error:'Read-only revision'}); return true;}
   if (method === 'GET' && !id) {
-    const rows = await pool.query('SELECT ' + metadata + ' FROM private_documents WHERE workspace_id=$1 ORDER BY created_at DESC,id',[workspace]);
+    const rows = await pool.query('SELECT ' + metadata + ' FROM private_documents WHERE workspace_id=? ORDER BY created_at DESC,id',[workspace]);
     send(200,rows.rows);
   } else if ((method === 'POST' && !id) || (method === 'PUT' && id)) {
     const name = documentName(req.headers['x-document-name']);
@@ -62,16 +63,20 @@ export async function handleDocuments({path,method,req,res,pool,userId,send}) {
       await replaceDocument({pool,workspace,id,userId,name,contents,expiry,record,req,send});
       return true;
     }
+    const newId = randomUUID();
     let saved;
-    try {saved = await pool.query(
-      'WITH doc AS (INSERT INTO private_documents(workspace_id,id,filename,contents,uploaded_by,expires_on,record_id) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING ' + metadata +
-      "), audit AS (INSERT INTO audit_logs(workspace_id,user_id,action) SELECT $1,$5,'document.create' FROM doc) SELECT * FROM doc",
-      [workspace,randomUUID(),name,contents,userId,expiry,record]);} catch (error) {if (error.code === '23503') throw failure(422,'Unknown linked record'); throw error;}
-    send(201,saved.rows[0]);
+    try {
+      saved = await pool.transaction(async db => {
+        await db.query('INSERT INTO private_documents(workspace_id,id,filename,contents,byte_count,uploaded_by,expires_on,record_id) VALUES(?,?,?,?,?,?,?,?)',[workspace,newId,name,contents,contents.length,userId,expiry,record]);
+        await db.query("INSERT INTO audit_logs(workspace_id,user_id,record_id,action) VALUES(?,?,?,'document.create')",[workspace,userId,newId]);
+        return (await db.query('SELECT ' + metadata + ' FROM private_documents WHERE workspace_id=? AND id=?',[workspace,newId])).rows[0];
+      });
+    } catch (error) {if (duplicateOrMissingParent(error)) throw failure(422,'Unknown linked record'); throw error;}
+    send(201,saved);
   } else if (method === 'GET' && id) {
     const {rows} = revision
-      ? await pool.query('SELECT filename,contents FROM private_document_history WHERE workspace_id=$1 AND document_id=$2 AND version=$3 UNION ALL SELECT filename,contents FROM private_documents WHERE workspace_id=$1 AND id=$2 AND version=$3',[workspace,id,revision])
-      : await pool.query('SELECT filename,contents FROM private_documents WHERE workspace_id=$1 AND id=$2',[workspace,id]);
+      ? await pool.query('SELECT filename,contents FROM private_document_history WHERE workspace_id=? AND document_id=? AND version=? UNION ALL SELECT filename,contents FROM private_documents WHERE workspace_id=? AND id=? AND version=?',[workspace,id,revision,workspace,id,revision])
+      : await pool.query('SELECT filename,contents FROM private_documents WHERE workspace_id=? AND id=?',[workspace,id]);
     if (!rows.length) send(404,{error:'Document not found'});
     else {
       res.setHeader('Content-Security-Policy',"sandbox");
@@ -80,9 +85,11 @@ export async function handleDocuments({path,method,req,res,pool,userId,send}) {
       res.end(rows[0].contents);
     }
   } else if (method === 'DELETE' && id) {
-    const deleted = await pool.query(
-      "WITH removed AS (DELETE FROM private_documents WHERE workspace_id=$1 AND id=$2 RETURNING id), audit AS (INSERT INTO audit_logs(workspace_id,user_id,action) SELECT $1,$3,'document.delete' FROM removed) SELECT id FROM removed",
-      [workspace,id,userId]);
+    const deleted = await pool.transaction(async db => {
+      const removed = await db.query('DELETE FROM private_documents WHERE workspace_id=? AND id=?',[workspace,id]);
+      if (removed.rowCount) await db.query("INSERT INTO audit_logs(workspace_id,user_id,record_id,action) VALUES(?,?,?,'document.delete')",[workspace,userId,id]);
+      return removed;
+    });
     send(deleted.rowCount ? 200 : 404,deleted.rowCount ? {ok:true} : {error:'Document not found'});
   } else send(405,{error:'Unsupported method'});
   return true;
@@ -91,21 +98,20 @@ export async function handleDocuments({path,method,req,res,pool,userId,send}) {
 async function replaceDocument({pool,workspace,id,userId,name,contents,expiry,record,req,send}) {
   const expected = Number(req.headers['x-document-version']);
   if (!Number.isSafeInteger(expected) || expected < 1) throw failure(422,'Current version required');
-  const db = await pool.connect();
   let updated;
   try {
-    await db.query('BEGIN');
-    const current = await db.query('SELECT version FROM private_documents WHERE workspace_id=$1 AND id=$2 FOR UPDATE',[workspace,id]);
-    if (!current.rowCount) throw failure(404,'Document not found');
-    if (expected !== current.rows[0].version) throw failure(409,'Document changed; reload before replacing it');
-    await db.query('INSERT INTO private_document_history(workspace_id,document_id,version,filename,contents,created_at,uploaded_by) SELECT workspace_id,id,version,filename,contents,created_at,uploaded_by FROM private_documents WHERE workspace_id=$1 AND id=$2',[workspace,id]);
-    updated = await db.query('UPDATE private_documents SET filename=$3,contents=$4,uploaded_by=$5,expires_on=$6,record_id=$7,version=version+1,created_at=now() WHERE workspace_id=$1 AND id=$2 RETURNING ' + metadata,[workspace,id,name,contents,userId,expiry,record]);
-    await db.query("INSERT INTO audit_logs(workspace_id,user_id,action) VALUES($1,$2,'document.replace')",[workspace,userId]);
-    await db.query('COMMIT');
+    updated = await pool.transaction(async db => {
+      const current = await db.query('SELECT version FROM private_documents WHERE workspace_id=? AND id=? FOR UPDATE',[workspace,id]);
+      if (!current.rowCount) throw failure(404,'Document not found');
+      if (expected !== current.rows[0].version) throw failure(409,'Document changed; reload before replacing it');
+      await db.query('INSERT INTO private_document_history(workspace_id,document_id,version,filename,contents,created_at,uploaded_by) SELECT workspace_id,id,version,filename,contents,created_at,uploaded_by FROM private_documents WHERE workspace_id=? AND id=?',[workspace,id]);
+      await db.query('UPDATE private_documents SET filename=?,contents=?,byte_count=?,uploaded_by=?,expires_on=?,record_id=?,version=version+1,created_at=UTC_TIMESTAMP(3) WHERE workspace_id=? AND id=?',[name,contents,contents.length,userId,expiry,record,workspace,id]);
+      await db.query("INSERT INTO audit_logs(workspace_id,user_id,record_id,action) VALUES(?,?,?,'document.replace')",[workspace,userId,id]);
+      return (await db.query('SELECT ' + metadata + ' FROM private_documents WHERE workspace_id=? AND id=?',[workspace,id])).rows[0];
+    });
   } catch (error) {
-    await db.query('ROLLBACK');
-    if (error.code === '23503') throw failure(422,'Unknown linked record');
+    if (duplicateOrMissingParent(error)) throw failure(422,'Unknown linked record');
     throw error;
-  } finally {db.release();}
-  send(200,updated.rows[0]);
+  }
+  send(200,updated);
 }

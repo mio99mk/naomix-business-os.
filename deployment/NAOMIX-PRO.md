@@ -1,12 +1,27 @@
-# Deploying NAOMIX PRO
+# Deploying NAOMIX PRO to naomix.pro (Hostinger Node.js)
 
-The target is naomix.pro. The production environment must provide Node 22, PostgreSQL, HTTPS, a reverse proxy and a working database backup destination. The connected Hostinger Mail integration cannot provision these hosting resources.
+Verified on 2026-12-05: naomix.pro is a Node.js website on the Hostinger web hosting account (Node 22). It has MySQL/MariaDB available and no PostgreSQL. See docs/ADR-001-MYSQL-HOSTINGER.md.
 
-1. Check out the tested release commit. Install dependencies with npm ci when a lockfile is present, otherwise npm install. Run npm test and npm run build.
-2. On a new PostgreSQL database apply database/migrations/*.postgresql.sql in filename order with psql -v ON_ERROR_STOP=1. On upgrade, back up the database and apply only pending migrations. Each migration runs inside a transaction.
-3. Set DATABASE_URL and APP_ORIGIN=https://naomix.pro through the hosting secret store. Set PORT to an unused loopback backend port. Supply OWNER_EMAIL and OWNER_PASSWORD temporarily, run npm run bootstrap once, then remove the bootstrap variables. Keep database and application credentials outside the web root.
-4. Start npm start under a process manager. Configure the HTTPS virtual host for naomix.pro to forward /api/v1/* and /health to the loopback Node service. Serve files from dist only. Set workspace.html as the default document. The explicit index.html URL serves the legacy local demo. Disable directory listings and add X-Robots-Tag noindex. Forward same-origin requests without rewriting the Origin header.
-5. Check GET /health, login, owner-only data isolation, stale-write rejection, logout and a restore to a separate database. Use the private workspace for real data. The legacy demo uses browser storage.
-6. Retain the previous code artifact. Before applying an incompatible migration, determine the acceptable recovery point. Restore into a separate database, verify it, and switch the connection during a maintenance window.
+## Hostinger build settings
+- Source: GitHub `mio99mk/naomix-business-os`, branch `main` (auto-deploy).
+- Node 22 · package manager npm · build command `npm run build` · entry file `server/app.mjs`.
+- Environment variables: see `deployment/.env.example`. DATABASE_URL must use host 127.0.0.1, port 3306.
 
-A working cloud preview does not confirm the runtime, DNS, certificate or backups on the production hosting account.
+## First start
+1. Create a MySQL database for naomix.pro in hPanel or through the API. Put its credentials into DATABASE_URL.
+2. Set OWNER_EMAIL and a strong OWNER_PASSWORD. The first start applies `database/mysql/*.sql` and creates the owner with the workspaces "Лично" and "NAOMIX s.r.o.".
+3. Optional: set IDENTITY_URL and IDENTITY_USERS so the owner signs in with the naomix.eu account and authenticator code.
+4. Check `https://naomix.pro/health` → `{"status":"ok","database":"connected"}`. Then sign in, create a record, sign out and sign in again.
+5. After the first sign-in, change the email password under "Безбедност". The bootstrap variables can stay, because they are ignored once a user exists.
+
+## Backup and restore
+Hostinger creates automatic account backups, which include the database. Before each schema change, also export the database (hPanel → Databases → phpMyAdmin → Export). Restore into a separate database first, start a copy of the app against it, and switch DATABASE_URL only after you verify it.
+
+## Local run
+```
+DATABASE_URL=mysql://user:pass@127.0.0.1:3306/naomix_dev APP_ORIGIN=http://localhost:4100 PORT=4100 \
+OWNER_EMAIL=you@example.com OWNER_PASSWORD=local-password-123 npm start
+```
+Tests: `npm test` (unit tests; set TEST_DATABASE_URL to add the database test) and `TEST_DATABASE_URL=… npm run test:integration` (needs an empty database).
+
+naomix.eu and naomix.de are separate websites built from the Naomix-Demo repository. Never change them from here.
