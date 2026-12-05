@@ -1,9 +1,12 @@
-# naomix.pro deployment gate
-Target: private Business OS at https://naomix.pro, superseding proposed hostname only for deployment planning; STEP 01 immutable.
-Hostinger Mail connector does not provide hosting administration. Verify plan, domain ownership, runtime, SQL, SSH, cron, private storage, HTTPS and backups in hPanel. Do not change naomix.eu/de.
-Node path: build React frontend, run supported Node LTS server with same-origin API and SQL. PHP path: compile frontend, deploy public assets and PHP public entry only; keep config/storage outside public_html. Do not upload entire repository or docs to public_html.
-Set APP_URL=https://naomix.pro, APP_ENV=production, database credentials and session secret in server environment. SMTP optional and disabled until mailbox verified. No secrets in Git.
-Require authenticated access to all private routes, noindex response header, no confidential cache. Robots rules are not authentication.
-Release gate: reproducible build, lockfile, migrations, backup, restore drill, auth and scope tests, HTTPS, smoke tests, owner approval. No automatic production deployment. GitHub authorization must include exact repository with trailing dot.
-Rollback: previous artifact and compatible DB migration or tested restore; preserve existing site until verified.
-Status: preparation only; no application build or live deployment verified.
+# Deploying NAOMIX PRO
+
+The target is naomix.pro. The production environment must provide Node 22, PostgreSQL, HTTPS, a reverse proxy and a working database backup destination. The connected Hostinger Mail integration cannot provision these hosting resources.
+
+1. Check out the tested release commit. Install dependencies with npm ci when a lockfile is present, otherwise npm install. Run npm test and npm run build.
+2. On a new PostgreSQL database apply database/migrations/*.postgresql.sql in filename order with psql -v ON_ERROR_STOP=1. On upgrade, back up the database and apply only pending migrations. Each migration runs inside a transaction.
+3. Set DATABASE_URL and APP_ORIGIN=https://naomix.pro through the hosting secret store. Set PORT to an unused loopback backend port. Supply OWNER_EMAIL and OWNER_PASSWORD temporarily, run npm run bootstrap once, then remove the bootstrap variables. Keep database and application credentials outside the web root.
+4. Start npm start under a process manager. Configure the HTTPS virtual host for naomix.pro to forward /api/v1/* and /health to the loopback Node service. Serve files from dist only. Set workspace.html as the default document. The explicit index.html URL serves the legacy local demo. Disable directory listings and add X-Robots-Tag noindex. Forward same-origin requests without rewriting the Origin header.
+5. Check GET /health, login, owner-only data isolation, stale-write rejection, logout and a restore to a separate database. Use the private workspace for real data. The legacy demo uses browser storage.
+6. Retain the previous code artifact. Before applying an incompatible migration, determine the acceptable recovery point. Restore into a separate database, verify it, and switch the connection during a maintenance window.
+
+A working cloud preview does not confirm the runtime, DNS, certificate or backups on the production hosting account.

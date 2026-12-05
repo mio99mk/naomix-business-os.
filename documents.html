@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="mk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Приватни документи · NAOMIX PRO</title><link rel="stylesheet" href="workspace.css"></head>
+<body><main style="max-width:62rem;margin:auto;padding:2rem 1rem"><a href="workspace.html">← NAOMIX PRO</a><h1>Приватни документи</h1>
+<p>Прегледај ги документите во избраниот работен простор.</p><label>Работен простор <select id="space" disabled></select></label>
+<form id="upload"><p><label>Верзија на документ <select id="target"><option value="">Нов документ</option></select></label></p>
+<p><label>Важи до <input type="date" id="expiry"></label> <label>Поврзан запис <select id="record"><option value="">Без поврзување</option></select></label></p><p><label>Датотека до 2 MiB <input id="file" type="file" required></label></p><button disabled id="save">Прикачи</button></form>
+<p id="status" role="status"></p><ul id="items"></ul></main><script type="module" src="documents.mjs"></script></body></html>
