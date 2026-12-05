@@ -1,0 +1,127 @@
+// Journey on naomix.pro: page gate, assets, the Fokus-compatible API on MySQL and the
+// data transfer from a fokus.sqlite like the one naomix.eu keeps.
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {mkdtemp, mkdir, writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+
+const tmp = await mkdtemp(join(tmpdir(), 'naomix-journey-'));
+process.env.JOURNEY_DATA_DIR = join(tmp, 'data');
+process.env.LEGACY_SITE_ROOT = join(tmp, 'site');
+process.env.PRO_DATA_DIR = join(tmp, 'pro');
+await mkdir(join(tmp, 'data', 'fokus_files'), {recursive: true});
+await mkdir(join(tmp, 'site', 'journey', 'private'), {recursive: true});
+await mkdir(join(tmp, 'site', 'fokus', 'img'), {recursive: true});
+await writeFile(join(tmp, 'site', 'journey', 'index.php'), "<?php\nrequire __DIR__ . '/gate.inc.php';\n?>\n<!doctype html><html><body>JOURNEY PAGE<script>var x=1;</script></body></html>");
+await writeFile(join(tmp, 'site', 'journey', 'gate.inc.php'), '<?php secret();');
+await writeFile(join(tmp, 'site', 'journey', 'private', 'sara-exercises.pdf'), '%PDF-1.4 sara');
+await writeFile(join(tmp, 'site', 'fokus', 'img', 'sky.jpg'), Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+await writeFile(join(tmp, 'data', 'fokus_files', 'a'.repeat(24)), '%PDF-1.4 book');
+await writeFile(join(tmp, 'data', 'fokus_files', 'a'.repeat(24) + '.m'), 'application/pdf');
+
+// A fokus.sqlite with the same schema as naomix.eu; owner uid 7, plus another user's row.
+const src = new DatabaseSync(join(tmp, 'data', 'fokus.sqlite'));
+src.exec(`CREATE TABLE items(id INTEGER PRIMARY KEY, uid INTEGER NOT NULL, type TEXT NOT NULL, data TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL);
+CREATE TABLE item_log(id INTEGER PRIMARY KEY, uid INTEGER NOT NULL, item_id INTEGER NOT NULL, type TEXT NOT NULL, op TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE TABLE stats(uid INTEGER NOT NULL, date TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY(uid, date));
+CREATE TABLE hlog(uid INTEGER NOT NULL, hid TEXT NOT NULL, d TEXT NOT NULL, s TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', at TEXT NOT NULL DEFAULT '', upd INTEGER NOT NULL, cnt INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(uid, hid, d));
+CREATE TABLE mood(uid INTEGER NOT NULL, d TEXT NOT NULL, am INTEGER, pm INTEGER, st INTEGER, en INTEGER, upd INTEGER NOT NULL, PRIMARY KEY(uid, d));
+CREATE TABLE kv(k TEXT PRIMARY KEY, v TEXT);`);
+src.prepare('INSERT INTO items VALUES(?,?,?,?,?,?)').run(41, 7, 'goal', JSON.stringify({n: 'Резерва', target: 1000}), 1700000000, 1700000000);
+src.prepare('INSERT INTO items VALUES(?,?,?,?,?,?)').run(42, 7, 'task', JSON.stringify({title: 'Понуда', goal: 41}), 1700000001, 1700000001);
+src.prepare('INSERT INTO items VALUES(?,?,?,?,?,?)').run(43, 7, 'pref', JSON.stringify({theme: 'light', a: {b: 1}}), 1700000002, 1700000002);
+src.prepare('INSERT INTO items VALUES(?,?,?,?,?,?)').run(44, 9, 'task', JSON.stringify({title: 'someone else'}), 1700000003, 1700000003);
+src.prepare('INSERT INTO hlog VALUES(?,?,?,?,?,?,?,?)').run(7, 'water', '2026-12-04', 'c', '', '07:30', 1700000100, 8);
+src.prepare('INSERT INTO mood VALUES(?,?,?,?,?,?,?)').run(7, '2026-12-04', 7, 6, 3, 8, 1700000100);
+src.prepare('INSERT INTO stats VALUES(?,?,?,?)').run(7, '2026-12-04', JSON.stringify({h: 9.5}), 1700000100);
+src.prepare('INSERT INTO item_log VALUES(?,?,?,?,?,?,?)').run(1, 7, 42, 'task', 'upd', JSON.stringify({title: 'Понуда стара'}), 1700000050);
+src.prepare('INSERT INTO kv VALUES(?,?)').run('cu_key', 'pk_test');
+src.close();
+const lern = new DatabaseSync(join(tmp, 'data', 'lernen.sqlite'));
+lern.exec("CREATE TABLE settings(k TEXT PRIMARY KEY, v TEXT); INSERT INTO settings VALUES('fokus_owner','7');");
+lern.close();
+
+const {createPool, migrate} = await import('../../server/db.mjs');
+const {hashPassword} = await import('../../server/auth.mjs');
+const {createApp} = await import('../../server/http.mjs');
+const pool = createPool(process.env.TEST_DATABASE_URL);
+await migrate(pool);
+const origin = 'https://naomix.invalid', user = randomUUID();
+await pool.query('INSERT INTO users(id,email,password_hash) VALUES(?,?,?)', [user, user + '@example.invalid', await hashPassword('journey-test-pass1')]);
+const app = createApp({pool, origin, distDir: null}).listen(0);
+const base = `http://127.0.0.1:${app.address().port}`;
+let cookie;
+const fk = async (a, body, extra = '') => {
+  const r = await fetch(`${base}/fokus/api.php?a=${a}${extra}`, {method: body === undefined ? 'GET' : 'POST', redirect: 'manual', headers: {Origin: origin, 'X-NX': '1', 'Content-Type': 'application/json', Cookie: cookie}, body: body === undefined ? undefined : JSON.stringify(body)});
+  return {status: r.status, json: (r.headers.get('content-type') || '').includes('json') ? await r.json() : null, r};
+};
+try {
+  // Gate
+  const anon = await fetch(base + '/journey/', {redirect: 'manual'});
+  assert.equal(anon.status, 302);
+  assert.equal(anon.headers.get('location'), '/workspace.html?to=journey');
+  assert.equal((await fetch(base + '/fokus/api.php?a=all')).status, 401);
+  const login = await fetch(base + '/api/v1/login', {method: 'POST', headers: {Origin: origin, 'Content-Type': 'application/json'}, body: JSON.stringify({username: user + '@example.invalid', password: 'journey-test-pass1'})});
+  cookie = login.headers.get('set-cookie').split(';')[0];
+  const page = await fetch(base + '/journey/', {headers: {Cookie: cookie}});
+  const html = await page.text();
+  assert.equal(page.status, 200);
+  assert.ok(html.startsWith('<!doctype html>') && html.includes('JOURNEY PAGE') && !html.includes('<?php') && !html.includes('gate.inc'));
+  assert.match(page.headers.get('content-security-policy'), /script-src 'self' 'unsafe-inline'/);
+  assert.equal((await fetch(base + '/fokus/img/sky.jpg')).headers.get('content-type'), 'image/jpeg');
+  assert.equal((await fetch(base + '/journey/gate.inc.php', {headers: {Cookie: cookie}})).status, 404, 'PHP files are never served');
+  assert.equal((await fetch(base + '/fokus/img/../../journey/gate.inc.php')).status, 404);
+  assert.equal((await fetch(base + '/journey/doc.php?f=sara', {headers: {Cookie: cookie}})).headers.get('content-type'), 'application/pdf');
+  // CSRF header required for POST
+  assert.equal((await fetch(base + '/fokus/api.php?a=save', {method: 'POST', headers: {Origin: origin, Cookie: cookie, 'Content-Type': 'application/json'}, body: '{"type":"task","data":{}}'})).status, 403);
+  // Transfer from fokus.sqlite
+  const tr = await fetch(base + '/api/v1/import/journey/transfer', {method: 'POST', headers: {Origin: origin, Cookie: cookie, 'Content-Type': 'application/json'}, body: JSON.stringify({confirm: true})});
+  const counts = (await tr.json()).counts;
+  assert.deepEqual(counts, {items: 3, habitDays: 1, moodDays: 1, statDays: 1, history: 1, settings: 1, files: 1});
+  const all = (await fk('all')).json;
+  assert.deepEqual(all.items.map(i => i.id), [41, 42, 43], 'ids kept so task → goal links still work');
+  assert.equal(all.items[1].data.goal, 41);
+  assert.deepEqual(all.hl, [['water', '2026-12-04', 'c', '', '07:30', 8]]);
+  assert.deepEqual(all.mood, [['2026-12-04', 7, 6, 3, 8]]);
+  // Item life cycle
+  const saved = (await fk('save', {type: 'task', data: {title: 'Нова задача', due: '2026-12-10'}})).json.item;
+  assert.equal(saved.data.title, 'Нова задача');
+  assert.equal((await fk('save', {type: 'virus', data: {}})).status, 400);
+  assert.equal((await fk('save', {id: 42, type: 'task', data: {title: 'Понуда v2', goal: 41}})).json.item.data.title, 'Понуда v2');
+  const hist = (await fk('hist')).json.rows;
+  assert.ok(hist.some(h => h.item === 42 && h.op === 'upd'));
+  assert.equal((await fk('del', {id: saved.id})).json.ok, true);
+  const delta = (await fk('all', undefined, '&since=' + (Math.floor(Date.now() / 1000) - 5))).json;
+  assert.equal(delta.delta, true);
+  assert.ok(delta.deleted.includes(saved.id));
+  const back = (await fk('restore', {id: (await fk('hist')).json.rows.find(h => h.item === saved.id && h.op === 'del').id})).json.item;
+  assert.equal(back.data.title, 'Нова задача');
+  // Habits, mood, settings patch, stats
+  assert.equal((await fk('hlog', {rows: [{hid: 'read', d: '2026-12-05', s: 'c', k: 2}, {hid: 'bad id!', d: '2026-12-05', s: 'c'}]})).json.n, 1);
+  assert.equal((await fk('mood', {d: '2026-12-05', k: 'en', v: 12})).json.ok, true);
+  assert.equal((await fk('mood', {d: '2026-12-05', k: 'xx', v: 1})).status, 400);
+  const all2 = (await fk('all')).json;
+  assert.deepEqual(all2.mood.find(m => m[0] === '2026-12-05'), ['2026-12-05', null, null, null, 10]);
+  const pref = (await fk('ppatch', {id: 43, set: [[['theme'], 'dark'], [['x', 'y'], 5]], del: [['a', 'b']]})).json.item;
+  assert.deepEqual(pref.data, {theme: 'dark', a: {}, x: {y: 5}});
+  assert.equal((await fk('stat', {date: '2026-12-05', data: {h: 8}})).json.ok, true);
+  assert.equal((await fk('stats', undefined, '&from=2026-12-01')).json.rows.length, 2);
+  // Files
+  const up = await fetch(base + '/fokus/api.php?a=fput&mime=application/pdf', {method: 'POST', headers: {Origin: origin, 'X-NX': '1', Cookie: cookie}, body: Buffer.from('%PDF-1.4 new')});
+  const file = await up.json();
+  assert.match(file.id, /^[a-f0-9]{24}$/);
+  assert.equal((await fetch(base + '/fokus/api.php?a=fput&mime=application/pdf', {method: 'POST', headers: {Origin: origin, 'X-NX': '1', Cookie: cookie}, body: Buffer.from('<html>x')})).status, 400);
+  assert.equal(await (await fetch(`${base}/fokus/api.php?a=fget&id=${'a'.repeat(24)}`, {headers: {Cookie: cookie}})).text(), '%PDF-1.4 book', 'transferred file is served');
+  assert.equal((await fk('fdel', undefined, '&id=' + file.id)).status, 200);
+  // Backup import (Извоз → Увоз) and functions not yet moved
+  assert.equal((await fk('import', {items: [{id: 41, type: 'goal', data: {n: 'Резерва'}}, {type: 'nope', data: {}}]})).json.count, 1);
+  const ai = await fk('ai', {messages: [{role: 'user', content: 'hi'}]});
+  assert.equal(ai.status, 501);
+  assert.match(ai.json.error, /naomix\.eu/);
+  // Logout through Journey's own button ends the NAOMIX PRO session
+  assert.equal((await fetch(base + '/login/api.php?a=logout', {method: 'POST', headers: {Origin: origin, 'X-NX': '1', Cookie: cookie, 'Content-Type': 'application/json'}, body: '{}'})).status, 200);
+  assert.equal((await fk('all')).status, 401);
+  console.log('Passed Journey integration: gate, assets, private PDF, CSRF, transfer (ids, habits, mood, stats, history, settings, files), items, delta, restore, hlog, mood, ppatch, stats, files, import, not-yet functions, logout.');
+} finally { app.close(); await pool.end(); }

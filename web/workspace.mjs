@@ -90,6 +90,8 @@ async function load() {
 }
 async function enter() {
   const me = await request('me');
+  // Coming from Journey (naomix.pro/journey/): go back there after signing in.
+  if (new URLSearchParams(location.search).get('to') === 'journey') { location.replace('/journey/'); return; }
   $('scope').replaceChildren(...me.workspaces.map(w=>new Option(w.name,w.id)));
   $('gate').hidden = true; $('desk').hidden = false; await load();
 }
@@ -217,7 +219,7 @@ function render(){
     const link=el('a','Отвори академија →');link.href='academy.html';view.append(link,records('План за учење',['lesson']));
   }else if(area==='Business'){
     const links=el('div',undefined,'row');
-    for(const [text,href] of [['PV налози','pv.html?workspace='+encodeURIComponent($('scope').value)],['Понуди и фактури','billing.html?workspace='+encodeURIComponent($('scope').value)],['Партнери','partners.html?workspace='+encodeURIComponent($('scope').value)],['Планирање','planning.html?workspace='+encodeURIComponent($('scope').value)],['Приватни документи','documents.html'],['Процена на понуда','qualification.html']]){
+    for(const [text,href] of [['Journey','/journey/'],['PV налози','pv.html?workspace='+encodeURIComponent($('scope').value)],['Понуди и фактури','billing.html?workspace='+encodeURIComponent($('scope').value)],['Партнери','partners.html?workspace='+encodeURIComponent($('scope').value)],['Планирање','planning.html?workspace='+encodeURIComponent($('scope').value)],['Приватни документи','documents.html'],['Процена на понуда','qualification.html']]){
       const a=el('a',text+' →');a.href=href;links.append(a);
     }
     view.append(links,records('Работа по статус',businessKinds,true));

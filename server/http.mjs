@@ -10,6 +10,8 @@ import {pv} from './pv.mjs';
 import {billing} from './billing.mjs';
 import {partners} from './partners.mjs';
 import {importRoutes} from './import-journey.mjs';
+import {fokus} from './fokus.mjs';
+import {isJourneyAsset, servePage, serveAsset, servePrivateDoc, transferJourney} from './journey.mjs';
 import {summarize} from '../lib/status.mjs';
 import {verifyPassword, hashPassword, token, digest} from './auth.mjs';
 import {verifyNaomixId} from './identity.mjs';
@@ -63,6 +65,43 @@ export function createApp({pool, origin, distDir, trustProxy = false, identity =
     return true;
   }
 
+  // The signed-in user from the session cookie, or null.
+  async function currentUser(req) {
+    const session = (req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith(cookieName + '='))?.slice(cookieName.length + 1);
+    if (!session || !/^[a-f0-9]{64}$/.test(session)) return null;
+    const row = (await pool.query('SELECT s.user_id, u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id_hash=? AND s.expires_at > UTC_TIMESTAMP(3)', [digest(session)])).rows[0];
+    return row ? {userId: row.user_id, email: row.email, sessionHash: digest(session)} : null;
+  }
+  const redirect = (res, to) => { res.statusCode = 302; res.setHeader('Location', to); res.setHeader('Cache-Control', 'no-store'); res.end(); };
+
+  // NAOMIX Journey (see server/journey.mjs): page, assets and its API, all behind the session.
+  async function journeyRoutes(req, res, url, send) {
+    const path = url.pathname, method = req.method;
+    if (path === '/journey') { redirect(res, '/journey/'); return true; }
+    if (path === '/app' || path === '/app/') { redirect(res, '/pv.html'); return true; }
+    if (path === '/login' || path === '/login/' || path === '/login/index.php') { redirect(res, '/workspace.html?to=journey'); return true; }
+    if (isJourneyAsset(path) && ['GET', 'HEAD'].includes(method)) { if (await serveAsset(path, res)) return true; send(404, {error: 'Not found'}); return true; }
+    const legacy = ['/journey/', '/journey/index.php', '/journey/doc.php', '/fokus/api.php', '/login/api.php', '/lernen/api.php'];
+    if (!legacy.includes(path)) return false;
+    if (method !== 'GET' && method !== 'HEAD' && req.headers.origin && req.headers.origin !== origin) { send(403, {error: 'Origin rejected'}); return true; }
+    const user = await currentUser(req);
+    if (path === '/journey/' || path === '/journey/index.php') { if (!user) redirect(res, '/workspace.html?to=journey'); else await servePage(res); return true; }
+    if (!user) { send(401, {error: 'Најави се'}); return true; }
+    if (path === '/journey/doc.php') { if (!(await servePrivateDoc(url, res))) send(404, {error: 'Not found'}); return true; }
+    if (path === '/fokus/api.php') { await fokus({req, res, url, method, userId: user.userId, userName: user.email.split('@')[0], pool}); return true; }
+    if (path === '/login/api.php') {
+      const a = url.searchParams.get('a');
+      if (a === 'logout' && method === 'POST') {
+        await pool.query('DELETE FROM sessions WHERE id_hash=?', [user.sessionHash]);
+        res.setHeader('Set-Cookie', `${cookieName}=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0`);
+        send(200, {ok: true}); return true;
+      }
+      if (a === 'me') { send(200, {username: user.email, name: user.email.split('@')[0], role: 'admin'}); return true; }
+      send(501, {error: 'На naomix.pro лозинката и одјавата се во NAOMIX PRO → Безбедност.'}); return true;
+    }
+    send(501, {error: 'Lernen на naomix.pro е во Тренинг → Курсеви.'}); return true;
+  }
+
   return http.createServer(async (req, res) => {
     securityHeaders(res);
     const send = (status, data) => {
@@ -75,6 +114,7 @@ export function createApp({pool, origin, distDir, trustProxy = false, identity =
       const url = new URL(req.url, origin);
       const path = url.pathname;
       const method = req.method;
+      if (await journeyRoutes(req, res, url, send)) return;
       if (!path.startsWith('/api/') && path !== '/health') {
         if (await serveStatic(path, req, res)) return;
         return send(404, {error: 'Not found'});
@@ -141,6 +181,13 @@ export function createApp({pool, origin, distDir, trustProxy = false, identity =
         return send(200, {ok: true});
       }
       if (await handleDocuments({path, method, req, res, pool, userId, send})) return;
+      if (path === '/api/v1/import/journey/transfer' && method === 'POST') {
+        const input = await readJson(req);
+        if (input?.confirm !== true) return send(422, {error: 'confirm required'});
+        const counts = await transferJourney(pool, userId);
+        await pool.query("INSERT INTO audit_logs(user_id,action) VALUES(?,'journey.transfer')", [userId]);
+        return send(200, {ok: true, counts});
+      }
       if (await importRoutes({path, method, send})) return;
       if (path === '/api/v1/status' && method === 'GET') return send(200, summarize(JSON.parse(await readFile(new URL('../content/status.json', import.meta.url), 'utf8'))));
       if (await partners({path, method, userId, pool, body: () => readJson(req), send, query: url.searchParams})) return;
