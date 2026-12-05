@@ -7,6 +7,7 @@ import {bootstrapOwner} from './bootstrap.mjs';
 import {createApp} from './http.mjs';
 import {identityConfig} from './identity.mjs';
 import {pushTick} from './journey-push.mjs';
+import {backupTick} from './backup.mjs';
 
 const {APP_ORIGIN, PORT = '3000', HOST, OWNER_EMAIL, OWNER_PASSWORD, TRUST_PROXY} = process.env;
 const pool = createPool();
@@ -18,3 +19,6 @@ server.listen(Number(PORT), HOST, () => console.log('NAOMIX PRO listening on ' +
 
 // Journey push reminders: check once a minute (Berlin time); a failure is logged and retried next minute.
 setInterval(() => pushTick(pool).catch(e => console.error('push tick', e.message)), 60000).unref();
+
+// Daily database backup into the private data folder (first check after 03:00 UTC); checked every 10 minutes.
+setInterval(() => backupTick(pool).catch(e => console.error('backup tick', e.message)), 600000).unref();
