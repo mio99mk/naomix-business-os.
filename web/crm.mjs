@@ -12,7 +12,7 @@ async function show() {
   C = await api(`workspaces/${ws}/crm`);
   const overdue = C.followUps.filter(f => f.days < 0).length;
   $('view').replaceChildren(el('p', {class: 'eyebrow', text: 'Модул 03'}), el('h1', {text: 'CRM'}),
-    el('div', {class: 'segment', role: 'tablist', style: 'flex-wrap:wrap'}, ...tabs.map(([k, t]) => el('button', {type: 'button', 'aria-pressed': String(k === tab), onclick: () => { tab = k; show(); }, text: k === 'follow' && C.followUps.length ? `${t} (${C.followUps.length}${overdue ? ', ' + overdue + ' доцнат' : ''})` : t}))),
+    el('div', {class: 'segment', style: 'flex-wrap:wrap'}, ...tabs.map(([k, t]) => el('button', {type: 'button', 'aria-pressed': String(k === tab), onclick: () => { tab = k; show(); }, text: k === 'follow' && C.followUps.length ? `${t} (${C.followUps.length}${overdue ? ', ' + overdue + ' доцнат' : ''})` : t}))),
     ({log, follow, funnel: funnelView, tpl})[tab]());
 }
 function activityRow(a) {

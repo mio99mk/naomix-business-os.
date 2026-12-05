@@ -1,7 +1,8 @@
 // /api/v1/workspaces/:workspace/billing/*: quotes (Angebote) and invoices (Rechnungen),
 // created by hand, from a PV order or from an accepted quote; payments feed the ledger.
 import {randomUUID} from 'node:crypto';
-import {totals, toCents, fromCents, validMoney, validQty, vatModes, isOverdue} from '../lib/billing.mjs';
+import {totals, toCents, fromCents, validMoney, validQty, vatModes, isOverdue, formatEUR} from '../lib/billing.mjs';
+import {LEVELS, nextReminder, reminderLetter} from '../lib/dunning.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const route = /^\/api\/v1\/workspaces\/([^/]+)\/billing(?:\/(.*))?$/;
@@ -42,7 +43,8 @@ async function load(pool, workspace, id) {
     .map(l => ({...l, quantity: l.quantity.replace(/\.?0+$/, '') || '0'}));
   const payments = (await pool.query("SELECT id,DATE_FORMAT(date,'%Y-%m-%d') AS date,CAST(amount AS CHAR) AS amount,ledger_id FROM billing_payments WHERE workspace_id=? AND doc_id=? ORDER BY date,id", [workspace, id])).rows;
   const paid = payments.reduce((s, p) => s + toCents(p.amount), 0);
-  return {...doc, lines, payments, totals: totals(lines, doc.vat_mode, paid), overdue: isOverdue(doc, todayUTC())};
+  const reminders = (await pool.query("SELECT level, DATE_FORMAT(date,'%Y-%m-%d') AS date, DATE_FORMAT(new_due,'%Y-%m-%d') AS new_due FROM billing_reminders WHERE workspace_id=? AND doc_id=? ORDER BY level", [workspace, id])).rows;
+  return {...doc, lines, payments, reminders, totals: totals(lines, doc.vat_mode, paid), overdue: isOverdue(doc, todayUTC())};
 }
 async function saveLines(db, workspace, id, lines) {
   await db.query('DELETE FROM billing_lines WHERE workspace_id=? AND doc_id=?', [workspace, id]);
@@ -152,6 +154,21 @@ export async function billing({path, method, userId, pool, body, send}) {
     await pool.query('UPDATE billing_docs SET status=?,version=version+1 WHERE workspace_id=? AND id=?', [status, workspace, id]);
     await pool.query('INSERT INTO audit_logs(workspace_id,user_id,record_id,action) VALUES(?,?,?,?)', [workspace, userId, id, 'billing.status.' + status]);
     return reply(200, await load(pool, workspace, id));
+  }
+  if (sub === 'reminders' && method === 'POST') {
+    const t = todayUTC();
+    const next = nextReminder({...doc, openCents: doc.totals.openCents}, doc.reminders, t);
+    if (next.error) return reply(409, {error: next.error});
+    await pool.query('INSERT INTO billing_reminders(workspace_id,doc_id,level,date,new_due) VALUES(?,?,?,?,?)', [workspace, id, next.level, next.date, next.new_due]);
+    await pool.query('INSERT INTO audit_logs(workspace_id,user_id,record_id,action) VALUES(?,?,?,?)', [workspace, userId, id, 'billing.reminder.' + next.level]);
+    const issuer = await settings(pool, workspace);
+    return reply(201, {...next, letter: reminderLetter(next, doc, formatEUR(doc.totals.open), issuer), doc: await load(pool, workspace, id)});
+  }
+  if (sub === 'reminders' && /^[1-3]$/.test(parts[2] || '') && method === 'GET') {
+    const r = doc.reminders.find(x => String(x.level) === parts[2]);
+    if (!r) return reply(404, {error: 'Not found'});
+    const L = {...LEVELS[r.level - 1], ...r};
+    return reply(200, {...L, letter: reminderLetter(L, doc, formatEUR(doc.totals.open), await settings(pool, workspace))});
   }
   if (sub === 'payments') {
     if (!parts[2] && method === 'POST') {

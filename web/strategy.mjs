@@ -15,7 +15,7 @@ async function show() {
   const items = data.items.filter(i => i.kind === tab);
   $('view').replaceChildren(...[
     el('p', {class: 'eyebrow', text: 'Модул 01 · одлуки со бројки'}), el('h1', {text: 'Стратегија'}),
-    el('div', {class: 'segment', role: 'tablist'}, ...tabs.map(([k, t]) => el('button', {type: 'button', 'aria-pressed': String(k === tab), onclick: () => { tab = k; show(); }, text: `${t} (${data.items.filter(i => i.kind === k).length})`}))),
+    el('div', {class: 'segment'}, ...tabs.map(([k, t]) => el('button', {type: 'button', 'aria-pressed': String(k === tab), onclick: () => { tab = k; show(); }, text: `${t} (${data.items.filter(i => i.kind === k).length})`}))),
     tab === 'plan' ? el('div', {class: 'grid', id: 'plan-progress'}, ...data.plans.map(p => el('div', {class: 'card stat'}, el('span', {class: 'eyebrow', text: p.horizon + ' дена'}), el('b', {text: p.total ? p.percent + ' %' : '—'}), el('span', {class: 'small muted', text: `${p.done}/${p.total} цели`})))) : null,
     el('div', {class: 'row'}, el('button', {class: 'btn', onclick: () => form(), text: '+ Додај'})),
     ...(items.length ? items.map(card) : [el('p', {class: 'empty', text: empty[tab]})])].filter(Boolean));

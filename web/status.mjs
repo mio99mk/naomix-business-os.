@@ -13,7 +13,7 @@ const el = (tag, attrs = {}, ...kids) => {
   return n;
 };
 const color = p => p >= 75 ? 'var(--lime)' : p >= 40 ? 'var(--amber)' : 'var(--red)';
-const meter = p => el('div', {class: 'bar', role: 'progressbar', 'aria-valuenow': p, 'aria-valuemin': 0, 'aria-valuemax': 100}, el('i', {style: `width:${p}%;background:${color(p)}`}));
+const meter = p => el('div', {class: 'bar', role: 'progressbar', 'aria-valuenow': p, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': p + ' % готово'}, el('i', {style: `width:${p}%;background:${color(p)}`}));
 let filter = 'all';
 
 async function start() {

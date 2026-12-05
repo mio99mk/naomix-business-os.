@@ -50,7 +50,7 @@ function sheet(title, ...content) {
   return $('sheetBody');
 }
 const closeSheet = () => $('sheet').close();
-const bar = (value, max) => el('div', {class: 'bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': max, 'aria-valuenow': value}, el('i', {style: `width:${max ? Math.min(100, value / max * 100) : 0}%`}));
+const bar = (value, max) => el('div', {class: 'bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': max, 'aria-valuenow': value, 'aria-label': `${value} од ${max}`}, el('i', {style: `width:${max ? Math.min(100, value / max * 100) : 0}%`}));
 const field = (label, input) => el('label', {}, label, input);
 const haptic = () => navigator.vibrate?.(12);
 
