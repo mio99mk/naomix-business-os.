@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {assess,recommend} from '../lib/academy.mjs';
-import {lessons} from '../academy-content.mjs';
+import {lessons} from '../content/academy-content.mjs';
 test('24 unique subjects each have 3 independent checks',()=>{
   assert.equal(new Set(lessons.map(l=>l.id)).size,24);
   for(const l of lessons){assert.equal(new Set(l.questions.map(q=>q.prompt)).size,3);for(const q of l.questions)assert.equal(new Set(q.answers).size,3);assert.ok(l.practice&&l.example);assert.equal(new URL(l.source).protocol,'https:');}

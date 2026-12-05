@@ -1,18 +1,15 @@
-import { copyFile, mkdir } from 'node:fs/promises';
-import { dirname } from 'node:path';
+// Builds dist/: everything in web/ plus the shared browser modules. Server code,
+// database files, content sources and secrets never go into dist/.
+import {cp, rm, mkdir, copyFile, readdir} from 'node:fs/promises';
 
-// Only public assets belong in the static release directory.
-const files = [
-  'index.html', 'manifest.webmanifest', 'sw.js', 'assets/icon.svg', 'robots.txt',
-  'workspace.html', 'workspace.css', 'workspace.mjs',
-  'academy.html', 'academy.css', 'academy.mjs', 'academy-content.mjs', 'lib/academy.mjs',
-  'qualification.html', 'qualification.mjs', 'lib/qualification.mjs',
-  'planning.html', 'planning.css', 'planning.mjs', 'documents.html', 'documents.mjs'
-];
-
-for (const file of files) {
-  const destination = 'dist/' + file;
-  await mkdir(dirname(destination), { recursive: true });
-  await copyFile(file, destination);
+await rm('dist', {recursive: true, force: true});
+await cp('web', 'dist', {recursive: true});
+await mkdir('dist/lib', {recursive: true});
+for (const file of ['academy.mjs', 'qualification.mjs', 'training.mjs']) await copyFile('lib/' + file, 'dist/lib/' + file);
+await copyFile('content/academy-content.mjs', 'dist/academy-content.mjs');
+async function count(dir) {
+  let n = 0;
+  for (const e of await readdir(dir, {withFileTypes: true})) n += e.isDirectory() ? await count(dir + '/' + e.name) : 1;
+  return n;
 }
-console.log('Packaged ' + files.length + ' public assets in dist/');
+console.log('Packaged ' + await count('dist') + ' public assets in dist/');

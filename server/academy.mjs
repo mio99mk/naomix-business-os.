@@ -1,4 +1,4 @@
-import {lessons} from '../academy-content.mjs';
+import {lessons} from '../content/academy-content.mjs';
 import {assess, revision, thresholdValid} from '../lib/academy.mjs';
 const catalog = new Set(lessons.map(lesson=>lesson.id));
 const parseAttempt = row => ({...row, answers: JSON.parse(row.answers)});

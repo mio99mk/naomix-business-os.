@@ -2,7 +2,17 @@
 
 ## NAOMIX PRO private workspace
 
-Open `workspace.html` through the same HTTPS origin as the Node API. The workspace includes Home, Self, Academy, Business and Finance. Operational data uses PostgreSQL. The existing `index.html` opens the local demo.
+## Repository structure
+- `web/`: browser pages (workspace, train, academy, planning, documents, qualification, legacy demo `index.html`). The build copies them to `dist/`.
+- `lib/`: pure rules shared by the server and the browser (academy, qualification, training).
+- `server/`: Node API, MySQL access, migrations runner, authentication.
+- `content/`: Academy lessons, German vocabulary (`german/vocab.json`, imported from NAOMIX Lernen), German grammar explanations, and the thoughts to memorise.
+- `database/mysql/`: schema migrations, applied automatically at startup. `database/migrations/postgresql-legacy/` is kept for reference only.
+- `tools/`: import scripts (`node tools/import-lernen.mjs /path/to/naomix-demo`).
+- `tests/`: unit tests (`npm test`) and API tests against MariaDB (`npm run test:integration`).
+- `deployment/`, `docs/`: runbook, ADRs, handoff, audits.
+
+Open `workspace.html` through the same HTTPS origin as the Node API. `train.html` opens Тренинг: Today, the German 10× drill, grammar in German, memorised thoughts, habits and books. The workspace includes Home, Self, Academy, Business and Finance. Operational data uses PostgreSQL. The existing `index.html` opens the local demo.
 
 See [module coverage and data dictionary](docs/PRIVATE-WORKSPACE.md), [design research](docs/DESIGN-RESEARCH.md) and [deployment instructions](deployment/NAOMIX-PRO.md).
 
