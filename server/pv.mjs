@@ -5,11 +5,13 @@ import {mkdir, rename, rm, stat} from 'node:fs/promises';
 import {createReadStream, createWriteStream} from 'node:fs';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
+import {randomBytes} from 'node:crypto';
+import {importMontage} from './pv-import.mjs';
 import {checklist, canMove, timeTotals} from '../lib/pv.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const route = /^\/api\/v1\/workspaces\/([^/]+)\/pv(?:\/(.*))?$/;
-const photoDir = process.env.PV_DIR || join(homedir(), 'naomix-pro-data', 'pv');
+export const photoDir = () => process.env.PV_DIR || join(homedir(), 'naomix-pro-data', 'pv');
 const photoLimit = 15 * 1024 * 1024;
 const steps = new Set(checklist.map(c => c.step));
 const fail = (status, message) => Object.assign(new Error(message), {status});
@@ -68,6 +70,12 @@ export async function pv({path, method, req, res, userId, pool, body, send}) {
     });
     return reply(201, (await pool.query(`SELECT ${columns} FROM pv_orders WHERE workspace_id=? AND id=?`, [workspace, newId])).rows[0]);
   }
+  if (id === 'import-montage' && method === 'POST') {
+    const input = await body();
+    if (input?.confirm !== true) return reply(422, {error: 'confirm required'});
+    try { return reply(200, {ok: true, counts: await importMontage(pool, workspace, userId)}); }
+    catch (e) { if (e.status) return reply(e.status, {error: e.message}); throw e; }
+  }
   if (!uuid.test(id || '')) return reply(404, {error: 'Not found'});
   const order = (await pool.query(`SELECT ${columns} FROM pv_orders WHERE workspace_id=? AND id=?`, [workspace, id])).rows[0];
   if (!order) return reply(404, {error: 'Not found'});
@@ -78,7 +86,8 @@ export async function pv({path, method, req, res, userId, pool, body, send}) {
     const time = (await pool.query("SELECT id,DATE_FORMAT(date,'%Y-%m-%d') AS date,kind,minutes,people,note FROM pv_time WHERE workspace_id=? AND order_id=? ORDER BY date,id", [workspace, id])).rows;
     const acceptance = (await pool.query('SELECT signer,place,defects,signature,signed_at FROM pv_acceptance WHERE workspace_id=? AND order_id=?', [workspace, id])).rows[0] || null;
     const partnerName = order.partner_id ? (await pool.query('SELECT name FROM partners WHERE workspace_id=? AND id=?', [workspace, order.partner_id])).rows[0]?.name || null : null;
-    return reply(200, {...order, partnerName, photoList: photos, time, totals: timeTotals(time), acceptance, checklist});
+    const token = (await pool.query('SELECT client_token FROM pv_orders WHERE workspace_id=? AND id=?', [workspace, id])).rows[0].client_token;
+    return reply(200, {...order, partnerName, photoList: photos, time, totals: timeTotals(time), acceptance, checklist, clientToken: token});
   }
   if (!sub && method === 'PUT') {
     const input = await body();
@@ -88,9 +97,32 @@ export async function pv({path, method, req, res, userId, pool, body, send}) {
   }
   if (!sub && method === 'DELETE') {
     await pool.query('DELETE FROM pv_orders WHERE workspace_id=? AND id=?', [workspace, id]);
-    await rm(join(photoDir, workspace, id), {recursive: true, force: true});
+    await rm(join(photoDir(), workspace, id), {recursive: true, force: true});
     await pool.query("INSERT INTO audit_logs(workspace_id,user_id,record_id,action) VALUES(?,?,?,'pv.delete')", [workspace, userId, id]);
     return reply(200, {ok: true});
+  }
+  if (sub === 'messages' && method === 'GET') {
+    return reply(200, (await pool.query('SELECT id, role, author, body, created_at FROM pv_messages WHERE workspace_id=? AND order_id=? ORDER BY created_at, id', [workspace, id])).rows.map(m => ({...m, id: Number(m.id)})));
+  }
+  if (sub === 'messages' && method === 'POST') {
+    const input = await body();
+    const text = typeof input?.body === 'string' ? input.body.trim() : '';
+    if (!text || text.length > 2000 || text.includes('\0')) return reply(422, {error: 'Invalid message'});
+    const role = input.role === 'fitter' ? 'fitter' : 'office';
+    const author = typeof input.author === 'string' && input.author.trim() ? input.author.trim().slice(0, 120) : 'NAOMIX';
+    await pool.query('INSERT INTO pv_messages(workspace_id,order_id,role,author,body) VALUES(?,?,?,?,?)', [workspace, id, role, author, text]);
+    return reply(201, {ok: true});
+  }
+  if (sub === 'link' && method === 'POST') {
+    // The private address for the client: renewing it closes the old one, off closes it.
+    const input = await body();
+    const current = (await pool.query('SELECT client_token FROM pv_orders WHERE workspace_id=? AND id=?', [workspace, id])).rows[0].client_token;
+    let token = current;
+    if (input?.off === true) token = null;
+    else if (!current || input?.renew === true) token = randomBytes(20).toString('hex');
+    await pool.query('UPDATE pv_orders SET client_token=? WHERE workspace_id=? AND id=?', [token, workspace, id]);
+    await pool.query('INSERT INTO audit_logs(workspace_id,user_id,record_id,action) VALUES(?,?,?,?)', [workspace, userId, id, token ? 'pv.link' : 'pv.link.off']);
+    return reply(200, {token});
   }
   if (sub === 'status' && method === 'POST') {
     const input = await body();
@@ -110,7 +142,7 @@ export async function pv({path, method, req, res, userId, pool, body, send}) {
       if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(type)) throw fail(415, 'Images only');
       const size = Number(req.headers['content-length'] || 0);
       if (!size || size > photoLimit) throw fail(413, 'Photo must be up to 15 MB');
-      const photoId = randomUUID(), dir = join(photoDir, workspace, id), file = join(dir, photoId);
+      const photoId = randomUUID(), dir = join(photoDir(), workspace, id), file = join(dir, photoId);
       await mkdir(dir, {recursive: true, mode: 0o700});
       let written = 0;
       await new Promise((resolve, reject) => {
@@ -126,7 +158,7 @@ export async function pv({path, method, req, res, userId, pool, body, send}) {
     if (uuid.test(pid || '')) {
       const photo = (await pool.query('SELECT mime FROM pv_photos WHERE workspace_id=? AND order_id=? AND id=?', [workspace, id, pid])).rows[0];
       if (!photo) return reply(404, {error: 'Not found'});
-      const file = join(photoDir, workspace, id, pid);
+      const file = join(photoDir(), workspace, id, pid);
       if (method === 'GET') {
         const info = await stat(file).catch(() => null);
         if (!info) return reply(404, {error: 'File missing'});

@@ -7,6 +7,7 @@ import {handleDocuments} from './documents.mjs';
 import {journal} from './journal.mjs';
 import {training} from './training.mjs';
 import {pv} from './pv.mjs';
+import {pvClient} from './pv-client.mjs';
 import {billing} from './billing.mjs';
 import {partners} from './partners.mjs';
 import {importRoutes} from './import-journey.mjs';
@@ -131,6 +132,7 @@ export function createApp({pool, origin, distDir, trustProxy = false, identity =
         await pool.query('SELECT 1');
         return send(200, {status: 'ok', database: 'connected'});
       }
+      if (await pvClient({path, method, req, res, pool, send, readJson})) return;
       if (path === '/api/v1/login' && method === 'POST') {
         const key = clientKey(req), now = Date.now();
         for (const [k, v] of limits) if (v.until < now) limits.delete(k);

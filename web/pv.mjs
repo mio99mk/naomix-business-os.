@@ -50,7 +50,13 @@ async function list() {
     el('div', {class: 'grid'},
       el('div', {class: 'card stat'}, el('span', {class: 'eyebrow', text: 'Активни'}), el('b', {text: String(active.length)}), el('span', {class: 'small muted', text: active.reduce((a, o) => a + Number(o.kwp || 0), 0).toFixed(1) + ' kWp во работа'})),
       el('div', {class: 'card stat'}, el('span', {class: 'eyebrow', text: 'Примопредадени'}), el('b', {text: String(orders.filter(o => o.status === 'accepted').length)}), el('span', {class: 'small muted', text: orders.reduce((a, o) => a + o.totals.personHours, 0) + ' работни часови вкупно'}))),
-    el('div', {class: 'row'}, el('button', {class: 'btn', onclick: () => orderForm(), text: '+ Нов налог'})));
+    el('div', {class: 'row'}, el('button', {class: 'btn', onclick: () => orderForm(), text: '+ Нов налог'}),
+      el('button', {class: 'btn ghost', id: 'import-montage', onclick: async e => {
+        if (!confirm('Да ги пренесам проектите од старата апликација naomix.eu/app (пораки, часови, фотографии, потписи)? Може повторно, не се дуплира.')) return;
+        e.currentTarget.disabled = true;
+        try { const r = await api(pvPath('import-montage'), 'POST', {confirm: true}); toast(`Пренесено: ${r.counts.projects} нови проекти, ${r.counts.photos} фото, ${r.counts.messages} пораки, ${r.counts.hours} записи за часови`); list(); }
+        catch (err) { toast(err.message); e.currentTarget.disabled = false; }
+      }, text: 'Пренеси од naomix.eu/app'})));
   if (!orders.length) view.append(el('p', {class: 'empty', text: 'Нема налози. Додај го првиот објект: адреса, kWp, број на модули и рок.'}));
   for (const o of orders) {
     view.append(el('div', {class: 'card order', role: 'button', tabindex: 0, onclick: () => detail(o.id), onkeydown: e => e.key === 'Enter' && detail(o.id)},
@@ -112,7 +118,7 @@ async function detail(id) {
       section = 'photos'; detail(id);
     }
   }, text: `→ ${next[2]} (${next[1]})`}) : null;
-  const tabs = [['photos', `Фото (${Object.keys(counts).length}/${checklist.length})`], ['time', `Време (${o.totals.personHours} ч)`], ['accept', o.acceptance ? 'Abnahme ✓' : 'Abnahme'], ['info', 'Податоци']];
+  const tabs = [['photos', `Фото (${Object.keys(counts).length}/${checklist.length})`], ['time', `Време (${o.totals.personHours} ч)`], ['accept', o.acceptance ? 'Abnahme ✓' : 'Abnahme'], ['chat', 'Пораки'], ['client', o.clientToken ? 'Клиент 🔗' : 'Клиент'], ['info', 'Податоци']];
   const body = el('div');
   view.replaceChildren(
     el('button', {class: 'btn ghost', onclick: list, text: '← Налози'}),
@@ -121,7 +127,7 @@ async function detail(id) {
     stepper, el('div', {class: 'row'}, advance, idx > 0 && o.status !== 'accepted' ? el('button', {class: 'btn ghost', onclick: async () => { await api(pvPath(id + '/status'), 'POST', {status: statuses[idx - 1][0]}); detail(id); }, text: 'Чекор назад'}) : null),
     el('div', {class: 'segment'}, ...tabs.map(([k, t]) => el('button', {type: 'button', 'aria-pressed': String(section === k), onclick: () => { section = k; detail(id); }, text: t}))),
     body);
-  ({photos, time, accept: acceptance, info})[section](body, o, counts, id);
+  ({photos, time, accept: acceptance, chat: chatTab, client: clientTab, info})[section](body, o, counts, id);
 }
 
 function photos(body, o, counts, id) {
@@ -229,3 +235,29 @@ function printProtocol(o) {
 }
 
 start().catch(e => $('view').replaceChildren(el('p', {text: e.message})));
+
+// Messages per order: office and fitter here, the client through the private link.
+async function chatTab(body, o, counts, id) {
+  const msgs = await api(pvPath(id + '/messages'));
+  const who = {office: 'Канцеларија', fitter: 'Монтер', client: 'Auftraggeber'};
+  const text = el('textarea', {placeholder: 'Порака (клиентот ја гледа ако има линк)', maxlength: 2000, required: true, style: 'min-height:80px'});
+  const role = el('select', {'aria-label': 'Како'}, el('option', {value: 'office', text: 'Како канцеларија'}), el('option', {value: 'fitter', text: 'Како монтер'}));
+  const form = el('form', {class: 'stack'}, text, el('div', {class: 'row'}, role, el('button', {class: 'btn', text: 'Испрати'})));
+  form.onsubmit = async e => { e.preventDefault(); try { await api(pvPath(id + '/messages'), 'POST', {body: text.value, role: role.value, author: role.value === 'fitter' ? 'Monteur' : 'NAOMIX'}); detail(id); } catch (err) { toast(err.message); } };
+  body.append(el('div', {class: 'card stack'},
+    ...(msgs.length ? msgs.map(m => el('div', {style: `padding:10px 12px;border-radius:12px;background:var(--s2);${m.role === 'client' ? 'margin-right:18%' : 'margin-left:18%'}`},
+      el('div', {class: 'small muted', text: `${m.author} · ${who[m.role]} · ${new Date(m.created_at).toLocaleString('mk')}`}), el('div', {lang: m.role === 'client' ? 'de' : null, text: m.body}))) : [el('p', {class: 'small muted', text: 'Нема пораки.'})]),
+    form));
+}
+// The client's private link: progress, photos, messages and signing the Abnahme, without prices or notes.
+function clientTab(body, o, counts, id) {
+  const url = o.clientToken ? `${location.origin}/client.html#${o.clientToken}` : '';
+  const call = async data => { try { await api(pvPath(id + '/link'), 'POST', data); detail(id); } catch (err) { toast(err.message); } };
+  body.append(el('div', {class: 'card stack'},
+    el('p', {class: 'small muted', text: 'Auftraggeber гледа: статус, фото-докази, пораки и може да ја потпише Abnahme. Не гледа цена, белешки ни контакти.'}),
+    url ? el('div', {class: 'stack'}, el('input', {readonly: true, value: url, onclick: e => e.target.select(), 'aria-label': 'Линк за клиентот'}),
+      el('div', {class: 'row'}, el('button', {class: 'btn', onclick: async () => { try { await navigator.clipboard.writeText(url); toast('Копирано'); } catch { toast('Означи го линкот и копирај рачно'); } }, text: 'Копирај'}),
+        el('button', {class: 'btn ghost', onclick: () => confirm('Нов линк? Стариот престанува да работи.') && call({renew: true}), text: 'Нов линк'}),
+        el('button', {class: 'btn ghost', onclick: () => confirm('Да го исклучам линкот?') && call({off: true}), text: 'Исклучи'})))
+      : el('button', {class: 'btn', onclick: () => call({}), text: 'Направи линк за клиентот'})));
+}
