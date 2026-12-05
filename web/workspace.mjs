@@ -105,6 +105,15 @@ $('login').onsubmit = async event => {
   }
   catch(e){notice(e.message);} finally{submit.disabled=false;}
 };
+$('jtransfer').onclick=async()=>{
+  if(!confirm('Да ги пренесам твоите Journey податоци од naomix.eu во NAOMIX PRO? Претходно пренесените Journey записи на naomix.pro ќе се заменат. naomix.eu не се менува.'))return;
+  notice('Се пренесува…');
+  try{const r=await fetch('/api/v1/import/journey/transfer',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm:true})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)return notice(j.error||'Преносот не успеа.');
+    const c=j.counts||{};notice(`Пренесено: ${c.items??0} записи, ${c.habitDays??0} дена навики, ${c.moodDays??0} дена расположение, ${c.files??0} датотеки. Отвори Journey.`);
+  }catch(e){notice(e.message);}
+};
 $('logout').onclick=async()=>{try{await request('logout','POST',{});reset();notice('Успешна одјава.');}catch(e){notice(e.message);}};
 $('scope').onchange=load;
 $('close').onclick=()=>$('modal').close();

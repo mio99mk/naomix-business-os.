@@ -184,7 +184,9 @@ export function createApp({pool, origin, distDir, trustProxy = false, identity =
       if (path === '/api/v1/import/journey/transfer' && method === 'POST') {
         const input = await readJson(req);
         if (input?.confirm !== true) return send(422, {error: 'confirm required'});
-        const counts = await transferJourney(pool, userId);
+        let counts;
+        try { counts = await transferJourney(pool, userId); }
+        catch (e) { if (e.code === 'ENOENT' || e.status) return send(409, {error: /No Journey/.test(e.message) ? 'Во Journey нема податоци за пренос.' : 'Не ги најдов Journey податоците (fokus.sqlite) на серверот.'}); throw e; }
         await pool.query("INSERT INTO audit_logs(user_id,action) VALUES(?,'journey.transfer')", [userId]);
         return send(200, {ok: true, counts});
       }
