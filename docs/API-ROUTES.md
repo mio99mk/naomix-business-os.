@@ -1,4 +1,4 @@
-# API routes (V0.23)
+# API routes (V0.25)
 
 All routes are under `/api/v1`, need a session cookie and the CSRF header on writes, and check workspace membership on the server. `:ws` is the workspace id. The formal description in `api/openapi.json` still covers only the first STEP 01 routes; this list is the current reference.
 
@@ -26,6 +26,7 @@ All routes are under `/api/v1`, need a session cookie and the CSRF header on wri
 | Billing | `GET/PUT .../billing/settings`, `GET/POST .../billing` | Issuer settings, quotes and invoices |
 | Billing | `GET/PUT/DELETE .../billing/:id`, `POST .../status` | Document and status flow |
 | Billing | `POST .../billing/:id/payments`, `DELETE .../payments/:n` | Payments |
+| Billing | `GET .../billing/:id/xrechnung` | XRechnung 3.0 UBL file, or 422 with what is missing |
 | Billing | `POST .../billing/:id/reminders`, `GET .../reminders/:level` | Payment reminder (3 levels) and German letter |
 | Partners | `GET/POST .../partners`, `GET .../match`, `PUT .../assign`, `PUT/DELETE .../partners/:id`, proofs | Subcontractors and proofs |
 | Compliance | `GET /workspaces/:ws/compliance`, `PUT .../compliance/:itemId` | Obligations, state, sites, wages, timeline |

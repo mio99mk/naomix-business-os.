@@ -199,3 +199,9 @@ The owner renamed the repository to `mio99mk/naomix-business-os`. naomix.pro now
 - Read-only probes of naomix.pro and a code review, see `docs/SECURITY-REVIEW.md`. Finding fixed: login throttling was in process memory keyed on the Hostinger proxy address and did not trigger live (12 failures, no 429). Now migration 018 `login_failures`: 10 failures per account in 15 minutes lock that account; client address only with `TRUST_PROXY=1`.
 - Lighthouse from this environment to production is blocked (403 by the egress proxy); measured with the PageSpeed connector instead: desktop LCP 372 ms, mobile 1.1 s, TBT 0, CLS 0; the only hint is the http→https redirect.
 - Evidence: sessions integration covers lock, unlock after 15 minutes, other accounts unaffected, success clears the counter.
+
+## Iteration 2026-12-05 (u): XRechnung 3.0 (V0.25)
+- `lib/xrechnung.mjs`: UBL 2.1 Invoice with CustomizationID `urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0`; VAT modes rc13b → AE (VATEX-EU-AE), de19 → S, zero12 → Z, none → E; address parsing ("street / postcode city / country"), UN/ECE unit codes, SEPA transfer (58) with IBAN; `missing()` lists gaps in Macedonian instead of producing an invalid file.
+- Migration 019: `billing_settings.contact_name`, `country`; `billing_docs.client_email`, `buyer_reference`. Route `GET billing/:id/xrechnung`; button "XRechnung (XML)" on invoices.
+- Evidence: four samples (`tools/xrechnung-samples.mjs`) pass the UBL 2.1 XSD from the KoSIT configuration 2026-08-31 (lxml); unit tests for EN 16931 sums and category rules; integration test through the API; axe clean.
+- Blocker: running the KoSIT validator jar (and installing Saxon for the Schematron XSLT) was refused by this session's safety rules for executing downloaded code. Needs the owner's permission, a CI step, or a check by the accountant's software before the first real XRechnung is sent.

@@ -2,6 +2,9 @@
 
 Details, evidence and blockers for each version are in `docs/PROJECT-HANDOFF.md`.
 
+## 0.25.0 — 2026-12-05
+- XRechnung 3.0 (UBL 2.1) download for invoices with a missing-data list; buyer e-mail and reference, contact name and country in the settings. Samples pass the UBL 2.1 XSD; KoSIT Schematron not run yet.
+
 ## 0.24.0 — 2026-12-05
 - Security review (docs/SECURITY-REVIEW.md); login throttling in the database per account (10 failures in 15 minutes).
 - Production performance measured with PageSpeed: LCP 0.37 s desktop, 1.1 s mobile, TBT 0, CLS 0.

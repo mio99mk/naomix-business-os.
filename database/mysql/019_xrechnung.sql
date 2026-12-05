@@ -1,0 +1,2 @@
+ALTER TABLE billing_settings ADD COLUMN contact_name VARCHAR(120) NULL, ADD COLUMN country CHAR(2) NOT NULL DEFAULT 'SK';
+ALTER TABLE billing_docs ADD COLUMN client_email VARCHAR(200) NULL, ADD COLUMN buyer_reference VARCHAR(100) NULL;

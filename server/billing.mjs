@@ -3,6 +3,7 @@
 import {randomUUID} from 'node:crypto';
 import {totals, toCents, fromCents, validMoney, validQty, vatModes, isOverdue, formatEUR} from '../lib/billing.mjs';
 import {LEVELS, nextReminder, reminderLetter} from '../lib/dunning.mjs';
+import {missing, ubl} from '../lib/xrechnung.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const route = /^\/api\/v1\/workspaces\/([^/]+)\/billing(?:\/(.*))?$/;
@@ -11,15 +12,15 @@ const opt = (v, max) => v == null || v === '' || (typeof v === 'string' && v.len
 const nul = v => (v == null || v === '' ? null : String(v).trim());
 const todayUTC = () => new Date().toISOString().slice(0, 10);
 const addDays = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
-const docColumns = "id,kind,number,status,order_id,source_id,client,client_address,client_vat_id,project,DATE_FORMAT(issue_date,'%Y-%m-%d') AS issue_date,service_date,DATE_FORMAT(due_date,'%Y-%m-%d') AS due_date,vat_mode,currency,notes,version,created_at";
-const settingsFields = ['company', 'address', 'ico', 'dic', 'vat_id', 'iban', 'bic', 'email', 'phone', 'payment_days', 'tax_reserve_pct'];
+const docColumns = "id,kind,number,status,order_id,source_id,client,client_address,client_vat_id,client_email,buyer_reference,project,DATE_FORMAT(issue_date,'%Y-%m-%d') AS issue_date,service_date,DATE_FORMAT(due_date,'%Y-%m-%d') AS due_date,vat_mode,currency,notes,version,created_at";
+const settingsFields = ['company', 'address', 'ico', 'dic', 'vat_id', 'iban', 'bic', 'email', 'phone', 'contact_name', 'country', 'payment_days', 'tax_reserve_pct'];
 const transitions = {
   quote: {draft: ['sent', 'cancelled'], sent: ['accepted', 'rejected', 'draft'], accepted: ['sent'], rejected: ['sent'], cancelled: ['draft']},
   invoice: {draft: ['sent', 'cancelled'], sent: ['draft', 'cancelled'], paid: [], cancelled: ['draft']}
 };
 
 function validDoc(d) {
-  return typeof d?.client === 'string' && d.client.trim() && d.client.length <= 200 && opt(d.client_address, 400) && opt(d.client_vat_id, 40) && opt(d.project, 300)
+  return typeof d?.client === 'string' && d.client.trim() && d.client.length <= 200 && opt(d.client_address, 400) && opt(d.client_vat_id, 40) && opt(d.client_email, 200) && opt(d.buyer_reference, 100) && opt(d.project, 300)
     && (d.issue_date == null || isoDate(d.issue_date)) && opt(d.service_date, 60) && (d.due_date == null || d.due_date === '' || isoDate(d.due_date))
     && (d.vat_mode == null || d.vat_mode in vatModes) && opt(d.notes, 5000)
     && Array.isArray(d.lines) && d.lines.length >= 1 && d.lines.length <= 100
@@ -52,7 +53,7 @@ async function saveLines(db, workspace, id, lines) {
   for (const l of lines) await db.query('INSERT INTO billing_lines(workspace_id,doc_id,position,description,quantity,unit,unit_price) VALUES(?,?,?,?,?,?,?)', [workspace, id, ++position, l.description.trim(), String(l.quantity), nul(l.unit) || 'Stk', String(l.unit_price)]);
 }
 
-export async function billing({path, method, userId, pool, body, send}) {
+export async function billing({path, method, userId, pool, body, send, res}) {
   const match = route.exec(path);
   if (!match) return false;
   const reply = (status, data) => { send(status, data); return true; };
@@ -66,11 +67,11 @@ export async function billing({path, method, userId, pool, body, send}) {
     if (method === 'GET') return reply(200, await settings(pool, workspace));
     if (method === 'PUT') {
       const s = await body();
-      const ok = typeof s?.company === 'string' && s.company.trim() && s.company.length <= 200 && ['address', 'ico', 'dic', 'vat_id', 'iban', 'bic', 'email', 'phone'].every(k => opt(s[k], k === 'address' ? 400 : k === 'email' ? 200 : 60))
+      const ok = typeof s?.company === 'string' && s.company.trim() && s.company.length <= 200 && ['address', 'ico', 'dic', 'vat_id', 'iban', 'bic', 'email', 'phone', 'contact_name'].every(k => opt(s[k], k === 'address' ? 400 : k === 'email' ? 200 : k === 'contact_name' ? 120 : 60)) && (s.country == null || s.country === '' || /^[A-Z]{2}$/.test(s.country))
         && Number.isInteger(s.payment_days) && s.payment_days >= 0 && s.payment_days <= 120 && Number.isInteger(s.tax_reserve_pct) && s.tax_reserve_pct >= 0 && s.tax_reserve_pct <= 60;
       if (!ok) return reply(422, {error: 'Invalid settings'});
       await settings(pool, workspace);
-      await pool.query(`UPDATE billing_settings SET ${settingsFields.map(f => f + '=?')} WHERE workspace_id=?`, [...settingsFields.map(f => typeof s[f] === 'number' ? s[f] : nul(s[f]) ?? (f === 'company' ? 'NAOMIX s.r.o.' : null)), workspace]);
+      await pool.query(`UPDATE billing_settings SET ${settingsFields.map(f => f + '=?')} WHERE workspace_id=?`, [...settingsFields.map(f => typeof s[f] === 'number' ? s[f] : nul(s[f]) ?? (f === 'company' ? 'NAOMIX s.r.o.' : f === 'country' ? 'SK' : null)), workspace]);
       return reply(200, {ok: true});
     }
   }
@@ -114,8 +115,8 @@ export async function billing({path, method, userId, pool, body, send}) {
     await pool.transaction(async db => {
       const number = await nextNumber(db, workspace, kind, issue);
       const due = kind === 'invoice' ? (isoDate(doc.due_date) ? doc.due_date : addDays(issue, s.payment_days)) : (isoDate(doc.due_date) ? doc.due_date : addDays(issue, 30));
-      await db.query('INSERT INTO billing_docs(workspace_id,id,kind,number,order_id,source_id,client,client_address,client_vat_id,project,issue_date,service_date,due_date,vat_mode,notes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-        [workspace, newId, kind, number, doc.order_id || null, doc.source_id || null, doc.client.trim(), nul(doc.client_address), nul(doc.client_vat_id), nul(doc.project), issue, nul(doc.service_date), due, doc.vat_mode || 'rc13b', nul(doc.notes)]);
+      await db.query('INSERT INTO billing_docs(workspace_id,id,kind,number,order_id,source_id,client,client_address,client_vat_id,client_email,buyer_reference,project,issue_date,service_date,due_date,vat_mode,notes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        [workspace, newId, kind, number, doc.order_id || null, doc.source_id || null, doc.client.trim(), nul(doc.client_address), nul(doc.client_vat_id), nul(doc.client_email), nul(doc.buyer_reference), nul(doc.project), issue, nul(doc.service_date), due, doc.vat_mode || 'rc13b', nul(doc.notes)]);
       await saveLines(db, workspace, newId, doc.lines);
       await db.query('INSERT INTO audit_logs(workspace_id,user_id,record_id,action) VALUES(?,?,?,?)', [workspace, userId, newId, 'billing.create.' + kind]);
     });
@@ -134,8 +135,8 @@ export async function billing({path, method, userId, pool, body, send}) {
     if (!['draft', 'sent'].includes(doc.status) || doc.payments.length) return reply(409, {error: 'Locked'});
     if (!validDoc(input) || !Number.isInteger(input.version) || !isoDate(input.issue_date)) return reply(422, {error: 'Invalid document'});
     const ok = await pool.transaction(async db => {
-      const r = await db.query('UPDATE billing_docs SET client=?,client_address=?,client_vat_id=?,project=?,issue_date=?,service_date=?,due_date=?,vat_mode=?,notes=?,version=version+1 WHERE workspace_id=? AND id=? AND version=?',
-        [input.client.trim(), nul(input.client_address), nul(input.client_vat_id), nul(input.project), input.issue_date, nul(input.service_date), nul(input.due_date), input.vat_mode || 'rc13b', nul(input.notes), workspace, id, input.version]);
+      const r = await db.query('UPDATE billing_docs SET client=?,client_address=?,client_vat_id=?,client_email=?,buyer_reference=?,project=?,issue_date=?,service_date=?,due_date=?,vat_mode=?,notes=?,version=version+1 WHERE workspace_id=? AND id=? AND version=?',
+        [input.client.trim(), nul(input.client_address), nul(input.client_vat_id), nul(input.client_email), nul(input.buyer_reference), nul(input.project), input.issue_date, nul(input.service_date), nul(input.due_date), input.vat_mode || 'rc13b', nul(input.notes), workspace, id, input.version]);
       if (!r.rowCount) return false;
       await saveLines(db, workspace, id, input.lines);
       return true;
@@ -154,6 +155,16 @@ export async function billing({path, method, userId, pool, body, send}) {
     await pool.query('UPDATE billing_docs SET status=?,version=version+1 WHERE workspace_id=? AND id=?', [status, workspace, id]);
     await pool.query('INSERT INTO audit_logs(workspace_id,user_id,record_id,action) VALUES(?,?,?,?)', [workspace, userId, id, 'billing.status.' + status]);
     return reply(200, await load(pool, workspace, id));
+  }
+  // XRechnung 3.0 (UBL) download; 422 lists what is missing (in Macedonian) instead of producing an invalid file.
+  if (sub === 'xrechnung' && method === 'GET') {
+    const issuer = await settings(pool, workspace);
+    const gaps = missing(doc, issuer);
+    if (gaps.length) return reply(422, {error: 'Missing data', missing: gaps});
+    const xml = ubl(doc, issuer, doc.payments.reduce((s, p) => s + toCents(p.amount), 0));
+    res.writeHead(200, {'Content-Type': 'application/xml; charset=utf-8', 'Content-Disposition': `attachment; filename="XRechnung-${doc.number.replace(/[^A-Za-z0-9-]/g, '_')}.xml"`, 'Cache-Control': 'no-store'});
+    res.end(xml);
+    return true;
   }
   if (sub === 'reminders' && method === 'POST') {
     const t = todayUTC();
