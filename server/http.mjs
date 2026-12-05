@@ -1,0 +1,173 @@
+import http from 'node:http';
+import {randomUUID} from 'node:crypto';
+import {readFile, stat} from 'node:fs/promises';
+import {extname, join, normalize, sep} from 'node:path';
+import {academy} from './academy.mjs';
+import {handleDocuments} from './documents.mjs';
+import {journal} from './journal.mjs';
+import {verifyPassword, hashPassword, token, digest} from './auth.mjs';
+import {verifyNaomixId} from './identity.mjs';
+
+const kinds = new Set(['task','company','contact','lead','partner','project','goal','habit','campaign','lesson','document','compliance']);
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const types = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.txt':'text/plain; charset=utf-8','.png':'image/png','.ico':'image/x-icon','.json':'application/json'};
+const sessionHours = 8;
+const cookieName = '__Host-session';
+
+function securityHeaders(res) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+}
+
+async function readJson(req) {
+  let raw = '';
+  for await (const chunk of req) {
+    raw += chunk;
+    if (Buffer.byteLength(raw) > 16384) throw Object.assign(Error('Too large'), {status: 413});
+  }
+  try { return JSON.parse(raw); } catch { throw Object.assign(Error('Invalid JSON'), {status: 400}); }
+}
+
+export function createApp({pool, origin, distDir, trustProxy = false, identity = null, fetchImpl = fetch}) {
+  // http://localhost is allowed only for local browser testing; browsers treat it as a secure context.
+  if (!origin || !(origin.startsWith('https://') || /^http:\/\/localhost:\d+$/.test(origin))) throw Error('HTTPS APP_ORIGIN required');
+  const limits = new Map();
+  const clientKey = req => (trustProxy && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress;
+
+  async function serveStatic(path, req, res) {
+    if (!distDir || !['GET', 'HEAD'].includes(req.method)) return false;
+    let file = path === '/' ? '/workspace.html' : decodeURIComponent(path);
+    const resolved = normalize(join(distDir, file));
+    if (!resolved.startsWith(distDir + sep)) return false;
+    try {
+      if (!(await stat(resolved)).isFile()) return false;
+    } catch { return false; }
+    const type = types[extname(resolved)] || 'application/octet-stream';
+    res.statusCode = 200;
+    res.setHeader('Content-Type', type);
+    res.setHeader('Cache-Control', resolved.endsWith('sw.js') || type.startsWith('text/html') ? 'no-cache' : 'public, max-age=300');
+    // The legacy local demo (index.html) uses inline scripts; every other page runs script files only.
+    const scripts = resolved.endsWith(sep + 'index.html') ? "'self' 'unsafe-inline'" : "'self'";
+    if (type.startsWith('text/html')) res.setHeader('Content-Security-Policy', `default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src ${scripts}; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`);
+    res.end(req.method === 'HEAD' ? undefined : await readFile(resolved));
+    return true;
+  }
+
+  return http.createServer(async (req, res) => {
+    securityHeaders(res);
+    const send = (status, data) => {
+      res.statusCode = status;
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify(data));
+    };
+    try {
+      const path = new URL(req.url, origin).pathname;
+      const method = req.method;
+      if (!path.startsWith('/api/') && path !== '/health') {
+        if (await serveStatic(path, req, res)) return;
+        return send(404, {error: 'Not found'});
+      }
+      if (method !== 'GET' && method !== 'HEAD' && req.headers.origin !== origin) return send(403, {error: 'Origin rejected'});
+      if (path === '/health' && method === 'GET') {
+        await pool.query('SELECT 1');
+        return send(200, {status: 'ok', database: 'connected'});
+      }
+      if (path === '/api/v1/login' && method === 'POST') {
+        const key = clientKey(req), now = Date.now();
+        for (const [k, v] of limits) if (v.until < now) limits.delete(k);
+        const limit = limits.get(key) || {n: 0, until: now + 60000};
+        if (++limit.n > 10) return send(429, {error: 'Retry later'});
+        limits.set(key, limit);
+        const input = await readJson(req);
+        const login = typeof input?.email === 'string' ? input.email : input?.username;
+        if (typeof login !== 'string' || typeof input.password !== 'string') return send(400, {error: 'Invalid credentials'});
+        let user;
+        if (login.includes('@')) {
+          user = (await pool.query('SELECT id,password_hash FROM users WHERE email=?', [login.trim().toLowerCase()])).rows[0];
+          if (!user || !await verifyPassword(input.password, user.password_hash)) return send(401, {error: 'Invalid credentials'});
+        } else {
+          if (!identity) return send(401, {error: 'Invalid credentials'});
+          const result = await verifyNaomixId(identity, {username: login, password: input.password, code: input.code}, fetchImpl);
+          if (result.need2fa) return send(200, {need2fa: true});
+          if (!result.ok) return send(result.status, {error: result.error});
+          user = (await pool.query('SELECT id FROM users ORDER BY created_at LIMIT 1')).rows[0];
+          if (!user) return send(503, {error: 'Owner account is not initialized'});
+          await pool.query("INSERT INTO audit_logs(user_id,action) VALUES(?,'user.login_naomix_id')", [user.id]);
+        }
+        await pool.query('DELETE FROM sessions WHERE expires_at < UTC_TIMESTAMP(3)');
+        const session = token();
+        await pool.query(`INSERT INTO sessions(id_hash,user_id,expires_at) VALUES(?,?,UTC_TIMESTAMP(3) + INTERVAL ${sessionHours} HOUR)`, [digest(session), user.id]);
+        res.setHeader('Set-Cookie', `${cookieName}=${session}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${sessionHours * 3600}`);
+        return send(200, {ok: true});
+      }
+      const session = (req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith(cookieName + '='))?.slice(cookieName.length + 1);
+      if (!session || !/^[a-f0-9]{64}$/.test(session)) return send(401, {error: 'Unauthorized'});
+      const current = (await pool.query('SELECT user_id FROM sessions WHERE id_hash=? AND expires_at > UTC_TIMESTAMP(3)', [digest(session)])).rows[0];
+      if (!current) return send(401, {error: 'Unauthorized'});
+      const userId = current.user_id;
+      if (path === '/api/v1/logout' && method === 'POST') {
+        await pool.query('DELETE FROM sessions WHERE id_hash=?', [digest(session)]);
+        res.setHeader('Set-Cookie', `${cookieName}=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0`);
+        return send(200, {ok: true});
+      }
+      if (path === '/api/v1/me' && method === 'GET') {
+        const workspaces = (await pool.query('SELECT w.id,w.kind,w.name FROM workspaces w JOIN memberships m ON m.workspace_id=w.id WHERE m.user_id=? ORDER BY w.kind DESC', [userId])).rows;
+        const email = (await pool.query('SELECT email FROM users WHERE id=?', [userId])).rows[0]?.email;
+        return send(200, {id: userId, email, workspaces});
+      }
+      if (path === '/api/v1/password' && method === 'POST') {
+        const input = await readJson(req);
+        const user = (await pool.query('SELECT password_hash FROM users WHERE id=?', [userId])).rows[0];
+        if (typeof input?.current !== 'string' || !await verifyPassword(input.current, user.password_hash)) return send(401, {error: 'Current password is incorrect'});
+        let hash;
+        try { hash = await hashPassword(input.next); } catch { return send(422, {error: 'New password must have 12 to 256 characters'}); }
+        await pool.transaction(async db => {
+          await db.query('UPDATE users SET password_hash=? WHERE id=?', [hash, userId]);
+          await db.query('DELETE FROM sessions WHERE user_id=? AND id_hash<>?', [userId, digest(session)]);
+          await db.query("INSERT INTO audit_logs(user_id,action) VALUES(?,'user.password_change')", [userId]);
+        });
+        return send(200, {ok: true});
+      }
+      if (await handleDocuments({path, method, req, res, pool, userId, send})) return;
+      if (await academy({path, method, userId, pool, body: () => readJson(req), send})) return;
+      if (await journal({path, method, userId, pool, body: () => readJson(req), send})) return;
+      const match = path.match(/^\/api\/v1\/workspaces\/([^/]+)\/records(?:\/([^/]+))?$/);
+      if (!match || !uuid.test(match[1]) || (match[2] && !uuid.test(match[2]))) return send(404, {error: 'Not found'});
+      const [, workspace, id] = match;
+      if (!(await pool.query("SELECT 1 FROM memberships WHERE user_id=? AND workspace_id=? AND role='owner'", [userId, workspace])).rowCount) return send(403, {error: 'Forbidden'});
+      const select = 'SELECT workspace_id,id,kind,title,status,version,DATE_FORMAT(start_date,\'%Y-%m-%d\') AS start_date,DATE_FORMAT(end_date,\'%Y-%m-%d\') AS end_date,created_at,updated_at FROM records';
+      if (method === 'GET' && !id) return send(200, (await pool.query(select + ' WHERE workspace_id=? ORDER BY created_at DESC LIMIT 500', [workspace])).rows);
+      if (method === 'POST' && !id) {
+        const input = await readJson(req);
+        if (!kinds.has(input?.kind) || typeof input.title !== 'string' || !input.title.trim() || input.title.length > 500) return send(422, {error: 'Invalid record'});
+        const recordId = randomUUID();
+        await pool.query('INSERT INTO records(workspace_id,id,kind,title) VALUES(?,?,?,?)', [workspace, recordId, input.kind, input.title.trim()]);
+        return send(201, (await pool.query(select + ' WHERE workspace_id=? AND id=?', [workspace, recordId])).rows[0]);
+      }
+      if (method === 'PATCH' && id) {
+        const input = await readJson(req);
+        if (typeof input?.title !== 'string' || !input.title.trim() || input.title.length > 500 || !Number.isInteger(input.version) || !['draft', 'active', 'done'].includes(input.status)) return send(422, {error: 'Invalid record'});
+        const scheduling = Object.hasOwn(input, 'start_date') || Object.hasOwn(input, 'end_date');
+        if (scheduling && !(input.start_date === null && input.end_date === null)) {
+          const validDate = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
+          if (!validDate(input.start_date) || !validDate(input.end_date) || input.start_date > input.end_date) return send(422, {error: 'Invalid schedule'});
+        }
+        const updated = await pool.query(
+          'UPDATE records SET title=?,status=?,start_date=IF(?,?,start_date),end_date=IF(?,?,end_date),version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE workspace_id=? AND id=? AND version=?',
+          [input.title.trim(), input.status, scheduling, input.start_date ?? null, scheduling, input.end_date ?? null, workspace, id, input.version]);
+        if (!updated.rowCount) return send(409, {error: 'Missing or stale record'});
+        return send(200, (await pool.query(select + ' WHERE workspace_id=? AND id=?', [workspace, id])).rows[0]);
+      }
+      return send(405, {error: 'Unsupported method'});
+    } catch (error) {
+      if (!error.status) console.error(error);
+      if (!res.headersSent) send(error.status || 500, {error: error.status ? error.message : 'Server error'});
+      else res.end();
+    }
+  });
+}

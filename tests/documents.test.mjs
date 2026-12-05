@@ -29,7 +29,7 @@ test('validates expiry and record references before writing',()=>{
 test('stale version rolls back and never changes contents',async()=>{
   const statements=[];
   const db={query:async sql=>{statements.push(sql);return {rowCount:1,rows:[{version:2}]};},release:()=>statements.push('RELEASE')};
-  const pool={query:async()=>({rowCount:1}),connect:async()=>db};
+  const pool={query:async()=>({rowCount:1}),transaction:async work=>{statements.push('START TRANSACTION');try{const r=await work(db);statements.push('COMMIT');return r;}catch(e){statements.push('ROLLBACK');throw e;}finally{db.release();}}};
   const id='00000000-0000-0000-0000-000000000001';
   const req=stream([Buffer.from('change')],{'x-document-name':'test.pdf','x-document-version':'1'});
   await assert.rejects(handleDocuments({path:'/api/v1/workspaces/'+id+'/documents/'+id,method:'PUT',req,pool}),{status:409});

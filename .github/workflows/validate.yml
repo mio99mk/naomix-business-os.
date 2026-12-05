@@ -6,21 +6,16 @@ jobs:
   test:
     runs-on: ubuntu-latest
     services:
-      postgres:
-        image: postgres:16
+      mariadb:
+        image: mariadb:10.11
         env:
-          POSTGRES_PASSWORD: local-ci-only
-          POSTGRES_DB: naomix_ci
+          MARIADB_ROOT_PASSWORD: local-ci-only
+          MARIADB_DATABASE: naomix_ci
         ports:
-          - 5432:5432
-        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+          - 3306:3306
+        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
-      DATABASE_URL: postgresql://postgres:local-ci-only@127.0.0.1:5432/naomix_ci
-      APP_ORIGIN: https://naomix.invalid
-      OWNER_EMAIL: ci@example.invalid
-      OWNER_PASSWORD: ci-only-ephemeral-password
-      TEST_API_URL: http://127.0.0.1:3001
-      PORT: 3001
+      TEST_DATABASE_URL: mysql://root:local-ci-only@127.0.0.1:3306/naomix_ci
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,15 +24,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - name: Apply migrations and bootstrap disposable database
+      - name: Reset database for the end-to-end API test
         run: |
-          for file in database/migrations/*.postgresql.sql; do
-            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$file"
-          done
-          npm run bootstrap
-      - name: Exercise authenticated routes
-        run: |
-          node server/app.mjs &
-          trap 'kill $!' EXIT
-          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "$TEST_API_URL/health"
-          node tests/integration/workspace.mjs
+          mysql -h 127.0.0.1 -uroot -plocal-ci-only -e "DROP DATABASE naomix_ci; CREATE DATABASE naomix_ci CHARACTER SET utf8mb4;"
+          npm run test:integration

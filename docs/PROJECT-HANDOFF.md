@@ -35,3 +35,12 @@ No completion claim without executed tests, build, verified live URL and feature
 See docs/PRIVATE-WORKSPACE.md for the module-by-module status. This iteration adds the authenticated five-area interface, scoped memory and ledger, planning, document storage with version history, learning routes and a bid calculator. The canonical STEP 01 remains intact.
 
 Local verification: six Node test files passed and the static build packaged 21 public assets. Production infrastructure, live database scenarios, restore, mobile Safari, accessibility and performance acceptance still require evidence. The curriculum has one case per subject across 24 subjects. An individual case currently uses three scored questions; full beginner-to-advanced coverage in every subject remains open. Hosted API integration or deployment must be verified before entering confidential data.
+
+## Iteration 2026-12-05 — Hostinger runtime (V0.5)
+Verified through the Hostinger API: naomix.pro is a Node.js site on the shared account; MySQL only, no PostgreSQL; it was publishing the Naomix-Demo repository (a copy of naomix.de). Decision and consequences: docs/ADR-001-MYSQL-HOSTINGER.md.
+
+Changed: backend ported to MySQL/MariaDB (mysql2, consolidated schema database/mysql/001_core.sql, automatic migrations and owner bootstrap at startup); the Node process serves dist/ with CSP and security headers; password change endpoint and "Безбедност" dialog; optional NAOMIX ID sign-in through naomix.eu/login/api.php with the authenticator code (naomix.eu not modified); CI now runs MariaDB 10.11.
+
+Evidence (local, MariaDB 10.11.14, Node 22): npm test 19/19 passed with TEST_DATABASE_URL; npm run test:integration passed (health, origin rejection, sessions, workspace isolation, record versioning and schedule, memory, exact decimal cash flow, academy, document versions, password change, NAOMIX ID two-step login); Chrome desktop 1440×900 and mobile 390×844: sign-in, five areas, security dialog, no unexpected console errors.
+
+Open: React/TypeScript frontend rewrite; full curriculum; CRM quotations, partner eligibility persistence, field logs, invoice allocation UI; SWOT/decision matrix; integrations (VIES, ECB, ClickUp, Calendar, SMTP); Safari on a physical iPhone; accessibility audit; restore drill on production. Repository name currently ends with a dot ("naomix-business-os.") — rename in GitHub settings.

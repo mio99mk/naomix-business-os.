@@ -25,49 +25,45 @@ export async function journal({path, method, userId, pool, body, send}) {
   const [, workspaceId, resource, id] = match;
   const reply = (status, data) => { send(status, data); return true; };
   if (!uuid.test(workspaceId) || (id && !uuid.test(id))) return reply(404, {error: 'Not found'});
-  const db = await pool.connect();
-  try {
-    await db.query('BEGIN');
-    const membership = await db.query("SELECT 1 FROM memberships WHERE workspace_id=$1 AND user_id=$2 AND role='owner' FOR SHARE", [workspaceId, userId]);
-    if (!membership.rowCount) return reply(403, {error: 'Forbidden'});
-    if (resource === 'cash-flow') {
-      if (id || method !== 'GET') return reply(405, {error: 'Unsupported method'});
-      const summary = await db.query(`SELECT currency,
-        COALESCE(sum(amount) FILTER (WHERE direction='income'),0)::text AS income,
-        COALESCE(sum(amount) FILTER (WHERE direction='expense'),0)::text AS expense,
-        sum(CASE WHEN direction='income' THEN amount ELSE -amount END)::text AS net
-        FROM ledger_entries WHERE workspace_id=$1 GROUP BY currency ORDER BY currency`, [workspaceId]);
-      return reply(200, summary.rows);
-    }
-    const {table, fields} = definitions[resource];
-    const columns = ['id','version',...fields.map(f => f === 'date' ? 'to_char(date,\'YYYY-MM-DD\') AS date' : f)].join(', ');
-    if (method === 'GET') {
-      const result = await db.query(`SELECT ${columns} FROM ${table} WHERE workspace_id=$1 ${id ? 'AND id=$2' : 'ORDER BY date DESC,id'}`, id ? [workspaceId,id] : [workspaceId]);
-      if (id && !result.rowCount) return reply(404, {error: 'Not found'});
-      return reply(200, id ? result.rows[0] : result.rows);
-    }
-    const create = method === 'POST' && !id;
-    if (!create && !(id && ['PUT','DELETE'].includes(method))) return reply(405, {error: 'Unsupported method'});
-    const input = await body();
-    if (!create && (!Number.isInteger(input?.version) || input.version < 1 || input.version > 2147483647)) return reply(422, {error: 'Invalid version'});
-    if (method !== 'DELETE' && !validEntry(resource,input)) return reply(422, {error: 'Invalid entry'});
-    const recordId = id || randomUUID();
+  const owner = await pool.query("SELECT 1 FROM memberships WHERE workspace_id=? AND user_id=? AND role='owner'", [workspaceId, userId]);
+  if (!owner.rowCount) return reply(403, {error: 'Forbidden'});
+  if (resource === 'cash-flow') {
+    if (id || method !== 'GET') return reply(405, {error: 'Unsupported method'});
+    const summary = await pool.query(`SELECT currency,
+      CAST(COALESCE(SUM(CASE WHEN direction='income' THEN amount END),0) AS CHAR) AS income,
+      CAST(COALESCE(SUM(CASE WHEN direction='expense' THEN amount END),0) AS CHAR) AS expense,
+      CAST(SUM(CASE WHEN direction='income' THEN amount ELSE -amount END) AS CHAR) AS net
+      FROM ledger_entries WHERE workspace_id=? GROUP BY currency ORDER BY currency`, [workspaceId]);
+    return reply(200, summary.rows);
+  }
+  const {table, fields} = definitions[resource];
+  const columns = ['id', 'version', ...fields.map(f => f === 'date' ? "DATE_FORMAT(date,'%Y-%m-%d') AS date" : f === 'amount' ? 'CAST(amount AS CHAR) AS amount' : f)].join(', ');
+  if (method === 'GET') {
+    const result = await pool.query(`SELECT ${columns} FROM ${table} WHERE workspace_id=? ${id ? 'AND id=?' : 'ORDER BY date DESC,id'}`, id ? [workspaceId, id] : [workspaceId]);
+    if (id && !result.rowCount) return reply(404, {error: 'Not found'});
+    return reply(200, id ? result.rows[0] : result.rows);
+  }
+  const create = method === 'POST' && !id;
+  if (!create && !(id && ['PUT', 'DELETE'].includes(method))) return reply(405, {error: 'Unsupported method'});
+  const input = await body();
+  if (!create && (!Number.isInteger(input?.version) || input.version < 1 || input.version > 2147483647)) return reply(422, {error: 'Invalid version'});
+  if (method !== 'DELETE' && !validEntry(resource, input)) return reply(422, {error: 'Invalid entry'});
+  const recordId = id || randomUUID();
+  const saved = await pool.transaction(async db => {
     let result;
     if (method === 'DELETE') {
-      result = await db.query(`DELETE FROM ${table} WHERE workspace_id=$1 AND id=$2 AND version=$3`, [workspaceId,id,input.version]);
+      result = await db.query(`DELETE FROM ${table} WHERE workspace_id=? AND id=? AND version=?`, [workspaceId, id, input.version]);
     } else {
       const values = fields.map(field => input[field].trim());
-      const params = fields.map((_,i) => `$${i+3}`);
-      const query = create
-        ? `INSERT INTO ${table} (workspace_id,id,${fields}) VALUES ($1,$2,${params})`
-        : `UPDATE ${table} SET ${fields.map((f,i) => `${f}=${params[i]}`)},version=version+1 WHERE workspace_id=$1 AND id=$2 AND version=$${fields.length+3}`;
-      result = await db.query(`${query} RETURNING ${columns}`, [workspaceId,recordId,...values,...(create ? [] : [input.version])]);
+      result = create
+        ? await db.query(`INSERT INTO ${table} (workspace_id,id,${fields}) VALUES (?,?,${fields.map(() => '?')})`, [workspaceId, recordId, ...values])
+        : await db.query(`UPDATE ${table} SET ${fields.map(f => `${f}=?`)},version=version+1 WHERE workspace_id=? AND id=? AND version=?`, [...values, workspaceId, recordId, input.version]);
     }
-    if (!result.rowCount) return reply(409, {error: 'Missing or stale entry'});
-    await db.query('INSERT INTO audit_logs(workspace_id,user_id,record_id,action) VALUES($1,$2,$3,$4)', [workspaceId,userId,recordId,`${resource}.${method.toLowerCase()}`]);
-    await db.query('COMMIT');
-    return reply(create ? 201 : 200, result.rows[0] || {ok: true});
-  } finally {
-    try { await db.query('ROLLBACK'); } finally { db.release(); }
-  }
+    if (!result.rowCount) return null;
+    await db.query('INSERT INTO audit_logs(workspace_id,user_id,record_id,action) VALUES(?,?,?,?)', [workspaceId, userId, recordId, `${resource}.${method.toLowerCase()}`]);
+    if (method === 'DELETE') return {ok: true};
+    return (await db.query(`SELECT ${columns} FROM ${table} WHERE workspace_id=? AND id=?`, [workspaceId, recordId])).rows[0];
+  });
+  if (!saved) return reply(409, {error: 'Missing or stale entry'});
+  return reply(create ? 201 : 200, saved);
 }
